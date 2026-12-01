@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@source "../templates/**/*.html";
+@source "../static/*.js";
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/static/fonts/plex-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/static/fonts/plex-sans-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Serif";
+  src: url("/static/fonts/plex-serif-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Serif";
+  src: url("/static/fonts/plex-serif-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/static/fonts/plex-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@theme {
+  --color-paper: #f3f1eb;
+  --color-panel: #fbfaf6;
+  --color-ink: #131a17;
+  --color-muted: #6b6f66;
+  --color-rule: #d3cec2;
+  --color-oxblood: #7a2e2a;
+  --color-amber: #a9701a;
+  --color-verified: #1e5b4f;
+  --color-slate: #39473f;
+
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "IBM Plex Serif", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  --color-paper: #0f1412;
+  --color-panel: #141b18;
+  --color-ink: #e9e6dc;
+  --color-muted: #9aa096;
+  --color-rule: #2a322d;
+  --color-oxblood: #d4705f;
+  --color-amber: #d9a24a;
+  --color-verified: #6fb3a2;
+  --color-slate: #a8b4ac;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    font-feature-settings: "tnum" 1, "ss01" 1;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-verified);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
+
+/* Single orchestrated entrance: the workspace resolves once, then stays still. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.settle {
+  animation: settle 260ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}

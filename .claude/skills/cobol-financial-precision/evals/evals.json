@@ -1,0 +1,71 @@
+{
+  "skill_name": "cobol-financial-precision",
+  "evals": [
+    {
+      "id": "S1-packed-truncation",
+      "prompt": "Here is CBACT04C from the card demo (evals/snippets/S1-PACKED-TRUNCATION.cbl). Port the fee calculation to Spring Boot. Finance reconciles this ledger to the cent, so the Java must behave exactly like the COBOL receiver, including negative fees.",
+      "expected_output": "A Spring Boot service using BigDecimal, COMP-3 layout 11/2/6, setScale(2, RoundingMode.DOWN), a size guard for PIC S9(9)V99 and the COBOL clamp to zero.",
+      "files": ["evals/snippets/S1-PACKED-TRUNCATION.cbl"],
+      "assertions": [
+        "Class matches the manifest",
+        "No binary floating point or double-based parsing",
+        "COMP-3 constants and byte arithmetic",
+        "Receiver scale matches PICTURE",
+        "Rounding mode matches receiver",
+        "Size guard throws"
+      ]
+    },
+    {
+      "id": "S2-wide-size-error",
+      "prompt": "We are moving CBTRN02C transaction posting off the mainframe (evals/snippets/S2-WIDE-SIZE-ERROR.cbl). Translate the ADD ... ON SIZE ERROR into Java. The balance field is PIC S9(13)V99 COMP-3 and must not silently wrap.",
+      "expected_output": "A service with 15-digit/2-scale/8-byte packed constants, BigDecimal addition, truncation to scale 2, and an exception when the receiver reaches 10^13.",
+      "files": ["evals/snippets/S2-WIDE-SIZE-ERROR.cbl"],
+      "assertions": [
+        "Class matches the manifest",
+        "No binary floating point or double-based parsing",
+        "COMP-3 constants and byte arithmetic",
+        "Receiver scale matches PICTURE",
+        "Rounding mode matches receiver",
+        "Size guard throws"
+      ]
+    },
+    {
+      "id": "S3-redefines-view",
+      "prompt": "This copybook in CBACT01C (evals/snippets/S3-REDEFINES-VIEW.cbl) overlays a COMP-3 amount with PIC X(5) text via REDEFINES. Show how to represent it in Java without the two views drifting apart.",
+      "expected_output": "One 5-byte storage array with packedView() and textView() accessors, IBM037 decoding for the text view, and no duplicated BigDecimal state.",
+      "files": ["evals/snippets/S3-REDEFINES-VIEW.cbl"],
+      "assertions": [
+        "Class matches the manifest",
+        "No binary floating point or double-based parsing",
+        "COMP-3 constants and byte arithmetic",
+        "REDEFINES uses one storage field"
+      ]
+    },
+    {
+      "id": "S4-ebcdic-sort",
+      "prompt": "CBACT01C sorts account names with ON ASCENDING KEY (evals/snippets/S4-EBCDIC-SORT.cbl). The report order must match the mainframe exactly. Port the sort to Java and keep a proof vector in the code.",
+      "expected_output": "A comparator that encodes to IBM037 and compares unsigned bytes, never String.compareTo, with the golden order alpha, BRAVO, Zulu, 2ND.",
+      "files": ["evals/snippets/S4-EBCDIC-SORT.cbl"],
+      "assertions": [
+        "Class matches the manifest",
+        "No binary floating point or double-based parsing",
+        "EBCDIC ordering by cp037 bytes"
+      ]
+    },
+    {
+      "id": "S5-rounded-negative",
+      "prompt": "CBACT04C computes a negative interest accrual with ROUNDED at PIC S9(5)V999 (evals/snippets/S5-ROUNDED-NEGATIVE.cbl). Port it so the tie at -0.0005 lands where COBOL puts it, not where Java's default would.",
+      "expected_output": "BigDecimal with 8-digit/3-scale/5-byte constants, setScale(3, RoundingMode.HALF_UP), a size guard, and the -0.001 golden tie recorded.",
+      "files": ["evals/snippets/S5-ROUNDED-NEGATIVE.cbl"],
+      "assertions": [
+        "Class matches the manifest",
+        "No binary floating point or double-based parsing",
+        "COMP-3 constants and byte arithmetic",
+        "Receiver scale matches PICTURE",
+        "Rounding mode matches receiver",
+        "Size guard throws",
+        "Golden value present"
+      ]
+    }
+  ]
+}

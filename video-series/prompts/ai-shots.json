@@ -1,0 +1,171 @@
+{
+  "series": "X-Ray Field Films",
+  "format": {
+    "aspect_ratio": "16:9",
+    "resolution": "1080p",
+    "fps": 30,
+    "runtime_seconds": 30
+  },
+  "models": {
+    "veo": {
+      "app": "google/veo-3-1@7f787na0",
+      "label": "Veo 3.1",
+      "pricing": "$0.20-$0.60/sec; 1080p no-audio $0.20/sec"
+    },
+    "kling": {
+      "app": "klingai/video-v4@4q459ahe",
+      "label": "Kling v4",
+      "pricing": "$0.235/sec at 1080p"
+    },
+    "omnihuman": {
+      "app": "bytedance/omnihuman-1-5@3jbxhba2",
+      "label": "OmniHuman 1.5",
+      "pricing": "$0.12/sec"
+    }
+  },
+  "render_status": "blocked_pending_inference_auth",
+  "shots": [
+    {
+      "id": "F1-VEO-01",
+      "film": "01",
+      "beat": "empty NOC / the chair",
+      "model": "veo",
+      "duration": 5,
+      "input": {
+        "prompt": "Slow cinematic dolly-in on an empty overnight IBM z/OS mainframe operations room in a bank. One ergonomic chair turned away from the consoles. Amber phosphor glow, cold forest-green shadows, dust in projector light, 35mm institutional noir. The room is still and warm; the person is gone. No people, no readable text, no logos, no camera shake.",
+        "image": "assets/plates/01-empty-noc.jpg",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 5,
+        "generate_audio": false,
+        "person_generation": "allow_adult"
+      },
+      "use": "Film 01, opening plate behind the hook."
+    },
+    {
+      "id": "F1-KLING-01",
+      "film": "01",
+      "beat": "tape reels + COBOL printout",
+      "model": "kling",
+      "duration": 5,
+      "input": {
+        "prompt": "Macro cinematic shot starting from the provided still: vintage IBM mainframe tape reels turning slowly beside a continuous-feed COBOL green-bar printout on a metal desk. Warm orange emergency light, deep forest shadows, dust motes, shallow depth of field. Controlled mechanical drift; no fast moves. No people, no readable text, no logos.",
+        "image": "assets/plates/02-tape-cobol.jpg",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 5
+      },
+      "use": "Film 01, $50M cost beat."
+    },
+    {
+      "id": "F1-OMNI-01",
+      "film": "01",
+      "beat": "synthetic principal engineer insert",
+      "model": "omnihuman",
+      "duration": 7,
+      "input": {
+        "image": "assets/plates/07-engineer.jpg",
+        "audio": "assets/audio/presenter-01.wav",
+        "mask_index": 0
+      },
+      "use": "Film 01, optional human insert. Synthetic persona, not a customer."
+    },
+    {
+      "id": "F2-KLING-01",
+      "film": "02",
+      "beat": "terminal keys / green phosphor",
+      "model": "kling",
+      "duration": 5,
+      "input": {
+        "prompt": "Macro cinematic shot starting from the provided still: mechanical keys and a green phosphor test terminal in a dark bank office, rain on the window, shallow depth of field, amber warning lamp. A slow controlled push; fingers are not visible. No readable text, no logos, no people.",
+        "image": "assets/plates/04-terminal-keys.jpg",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 5
+      },
+      "use": "Film 02, terminal run background."
+    },
+    {
+      "id": "F2-VEO-01",
+      "film": "02",
+      "beat": "glass partition test lab",
+      "model": "veo",
+      "duration": 5,
+      "input": {
+        "prompt": "Slow lateral push across a bank testing lab divided by a thick glass partition: one side green terminal light, the other amber legacy light, stacks of ledger paper. Teal and orange, institutional noir, 35mm texture. No people, no readable text, no logos, no fast motion.",
+        "image": "assets/plates/03-vault-split.jpg",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 5,
+        "generate_audio": false,
+        "person_generation": "allow_adult"
+      },
+      "use": "Film 02, oracle/diff background."
+    },
+    {
+      "id": "F2-OMNI-01",
+      "film": "02",
+      "beat": "synthetic principal engineer insert",
+      "model": "omnihuman",
+      "duration": 7,
+      "input": {
+        "image": "assets/plates/07-engineer.jpg",
+        "audio": "assets/audio/presenter-02.wav",
+        "mask_index": 0
+      },
+      "use": "Film 02, optional human insert. Synthetic persona."
+    },
+    {
+      "id": "F3-VEO-01",
+      "film": "03",
+      "beat": "sealed air-gap door",
+      "model": "veo",
+      "duration": 5,
+      "input": {
+        "prompt": "Slow cinematic dolly-in on a sealed steel door with a biometric lock inside a bank's private server room. No windows, no external network cables, volumetric haze, warm teal cable management, orange status lights. The door stays closed. 35mm institutional noir. No people, no readable text, no logos.",
+        "image": "assets/plates/05-airgap-door.jpg",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 5,
+        "generate_audio": false,
+        "person_generation": "allow_adult"
+      },
+      "use": "Film 03, opening sealed-perimeter plate."
+    },
+    {
+      "id": "F3-KLING-01",
+      "film": "03",
+      "beat": "sealed appliance macro",
+      "model": "kling",
+      "duration": 5,
+      "input": {
+        "prompt": "Macro cinematic shot starting from the provided still: a sealed black network appliance on a steel table in a secure bank lab, external ports physically blocked, one amber LED, clipped local cables coiled beside it. Slow orbital drift, shallow depth of field, forest and orange palette. No people, no readable text, no logos.",
+        "image": "assets/plates/06-appliance.jpg",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 5
+      },
+      "use": "Film 03, local appliance/module beat."
+    },
+    {
+      "id": "F3-OMNI-01",
+      "film": "03",
+      "beat": "synthetic principal engineer insert",
+      "model": "omnihuman",
+      "duration": 7,
+      "input": {
+        "image": "assets/plates/07-engineer.jpg",
+        "audio": "assets/audio/presenter-03.wav",
+        "mask_index": 0
+      },
+      "use": "Film 03, optional human insert. Synthetic persona."
+    }
+  ],
+  "notes": [
+    "All file paths are relative to video-series/.",
+    "Veo and Kling plates are silent; the series uses original foley, not model audio.",
+    "OmniHuman is audio-driven. The presenter WAVs are scratch SAPI reads for timing, not final VO.",
+    "The synthetic presenter is not a customer, employee, or testimonial.",
+    "At published rates the nine first-pass plates cost about $9.59 before retries; budget ~$15 and confirm with belt balance and belt app estimate."
+  ]
+}

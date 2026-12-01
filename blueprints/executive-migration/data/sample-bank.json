@@ -1,0 +1,411 @@
+{
+  "meta": {
+    "document_title": "Executive Migration Blueprint",
+    "subtitle": "A zero-downtime path from z/OS COBOL to Spring Boot",
+    "date": "November 28, 2026",
+    "prepared_for": "Meridian National Bank",
+    "prepared_by": "X-Ray Programs Office",
+    "version": "1.0",
+    "classification": "Confidential — sample prospect profile",
+    "validity": "Indicative commercial terms valid through December 31, 2026",
+    "document_number": "XRY-EMB-2026-01",
+    "sample_note": "Sample prospect · fictional composite · not a real institution",
+    "footer_note": "Sample prospect — not a real institution"
+  },
+  "prospect": {
+    "name": "Meridian National Bank",
+    "short_name": "Meridian",
+    "descriptor": "Fortune 500 · top-20 U.S. commercial bank · $472B assets · 38M retail customers",
+    "headquarters": "Charlotte, North Carolina",
+    "profile_note": "Illustrative composite of a tier-1 U.S. commercial bank. Not a real institution.",
+    "estate": [
+      { "value": "2,400", "unit": "MIPS", "label": "across four z/OS LPARs" },
+      { "value": "41M", "unit": "LOC", "label": "COBOL, PL/I and Assembler" },
+      { "value": "6,200", "unit": "jobs", "label": "production batch jobs" },
+      { "value": "18", "unit": "regions", "label": "CICS, running 24×7" },
+      { "value": "38", "unit": "TB", "label": "DB2 z/OS, system of record" }
+    ],
+    "pressure": [
+      { "value": "$260M", "label": "annual run + change spend on the core" },
+      { "value": "35%", "label": "of COBOL SMEs eligible to retire within 36 months" },
+      { "value": "14 mo", "label": "backlog for P&L-critical core changes" }
+    ],
+    "objectives": [
+      "Cut core run + change cost by 25% within 36 months.",
+      "Reduce change lead time from quarters to weeks.",
+      "Retire 30% of COBOL without a customer-visible cutover.",
+      "Keep DB2 as the system of record until each domain earns its exit."
+    ],
+    "constraints": [
+      "No global freeze: cards, payments and statements are 24×7.",
+      "DB2 integrity is non-negotiable; every monetary change reconciles.",
+      "OCC / Fed change control and audit evidence are part of the design.",
+      "The bank will not award a multi-year rewrite on a slide."
+    ]
+  },
+  "thesis": {
+    "headline": "The estate is not the problem. The coupling is.",
+    "lede": "Meridian does not need a rewrite. It needs a way to move one P&L-critical module without asking the bank to stop.",
+    "failure_modes": [
+      {
+        "title": "The freeze never holds",
+        "body": "A 48-hour cutover becomes a nine-month negotiation. Cards, payments and statements cannot share a stop-the-world window."
+      },
+      {
+        "title": "DB2 is the real dependency",
+        "body": "Programs are portable; data contracts are not. Most core changes touch the ledger, and a code-first migration discovers that too late."
+      },
+      {
+        "title": "The knowledge leaves first",
+        "body": "35% of the COBOL SMEs are eligible to retire in 36 months. The bank is not only migrating code; it is racing the people who understand it."
+      }
+    ],
+    "principles": [
+      {
+        "title": "Route by module, not by platform",
+        "body": "One CICS transaction or batch job at a time; a feature flag chooses the path."
+      },
+      {
+        "title": "One writer per record",
+        "body": "DB2 remains the system of record. New services write through; CDC gives the cloud an ordered view."
+      },
+      {
+        "title": "Earn the next wave",
+        "body": "Every module passes the same gate: shadow, reconcile, canary, cut over, prove."
+      }
+    ],
+    "commitments": [
+      "No switch-off day",
+      "No second ledger",
+      "No unmeasured cutover"
+    ],
+    "footnote": "The sequence is the risk control. The platform is the accelerator."
+  },
+  "architecture": {
+    "title": "One module at a time. No switch-off day.",
+    "subtitle": "Zero-downtime Strangler Fig migration from IBM z/OS to Spring Boot. DB2 remains the system of record.",
+    "cics": {
+      "label": "CICS ONLINE",
+      "meta": "18 REGIONS · 24×7",
+      "modules": [
+        { "name": "Cards auth", "meta": "2.1M txns/day", "wave": "02", "state": "next" },
+        { "name": "Payments", "meta": "840K postings/day", "wave": "03", "state": "later" },
+        { "name": "Lending", "meta": "310K requests/day", "wave": "04", "state": "later" },
+        { "name": "Account inquiry", "meta": "4.8M reads/day", "wave": "—", "state": "later" }
+      ]
+    },
+    "batch": {
+      "label": "BATCH / JES2",
+      "meta": "6,200 JOBS · NIGHTLY + INTRADAY",
+      "modules": [
+        { "name": "Statements", "meta": "14M documents/mo", "wave": "01", "state": "first" },
+        { "name": "Interest accrual", "meta": "daily ledger", "wave": "—", "state": "later" },
+        { "name": "General ledger", "meta": "31 feeds", "wave": "—", "state": "later" },
+        { "name": "Regulatory reports", "meta": "OCC / Fed", "wave": "—", "state": "later" }
+      ]
+    },
+    "db2": {
+      "label": "DB2 z/OS",
+      "meta": "38 TB · 1.2B rows/day",
+      "detail": "v13 · data sharing · system of record"
+    },
+    "router": {
+      "title": "MODULE ROUTER",
+      "body": "z/OS Connect · CICS TG · API gateway",
+      "detail": "feature flag per module, per account, per rail"
+    },
+    "scheduler": {
+      "title": "DUAL SCHEDULE",
+      "body": "Control-M → Airflow",
+      "detail": "shadow runs against the same DB2"
+    },
+    "cdc": {
+      "title": "DB2 CHANGE STREAM",
+      "body": "InfoSphere CDC / Q Replication → Kafka",
+      "detail": "commit-ordered · replayable · <1s"
+    },
+    "reconciler": {
+      "title": "RECONCILER",
+      "body": "100% monetary fields",
+      "detail": "counts · sums · ledger proofs · 0.01% sample"
+    },
+    "cloud": {
+      "label": "CLOUD · SPRING BOOT",
+      "meta": "JAVA 21 · KUBERNETES · KAFKA",
+      "services": [
+        { "name": "Statements", "wave": "Wave 01", "tech": "Spring Batch", "state": "wave" },
+        { "name": "Cards auth", "wave": "Wave 02", "tech": "Spring Boot", "state": "wave" },
+        { "name": "Payments", "wave": "Wave 03", "tech": "Spring Boot", "state": "wave" },
+        { "name": "Lending", "wave": "Wave 04", "tech": "Spring Boot", "state": "wave" },
+        { "name": "Customer", "wave": "Shared", "tech": "Spring Boot", "state": "shared" },
+        { "name": "Reg reporting", "wave": "Later", "tech": "Spring Batch", "state": "later" }
+      ]
+    },
+    "waves": [
+      { "id": "01", "name": "Statements & notices", "stage": "batch", "target": "Statements service", "window": "M4–M6", "gate": "Output parity" },
+      { "id": "02", "name": "Cards authorization", "stage": "CICS", "target": "Cards auth service", "window": "M7–M9", "gate": "Decision parity" },
+      { "id": "03", "name": "Payments posting", "stage": "CICS + batch", "target": "Payments service", "window": "M10–M13", "gate": "Ledger proof" },
+      { "id": "04", "name": "Lending servicing", "stage": "CICS + batch", "target": "Lending service", "window": "M14–M18", "gate": "Business sign-off" }
+    ],
+    "rail": ["Shadow", "Reconcile", "Canary", "Cut over", "Prove"],
+    "legend": [
+      { "style": "solid", "color": "teal", "label": "synchronous / write-through" },
+      { "style": "dash", "color": "orange", "label": "CDC / event stream" },
+      { "style": "solid", "color": "blue", "label": "system of record" },
+      { "style": "ring", "color": "orange", "label": "cutover gate" }
+    ],
+    "note": "Illustrative target architecture, not a production design. The X-Ray validates module boundaries, data contracts and the first wave."
+  },
+  "sequence": {
+    "headline": "Four waves. One continuous service.",
+    "lede": "Sequence is the risk control. Each wave earns the next by passing the same gate — and each one leaves the bank running.",
+    "waves": [
+      {
+        "id": "00",
+        "label": "Codebase X-Ray",
+        "months": "M0–M3",
+        "start": 0,
+        "end": 3,
+        "modules": "Estate atlas · 2 deep dives",
+        "why": "Replace assumptions with a measured map and a fundable plan.",
+        "gate": "Fund / no-fund"
+      },
+      {
+        "id": "01",
+        "label": "Statements & notices",
+        "months": "M4–M6",
+        "start": 4,
+        "end": 6,
+        "modules": "Batch statements, notices, document composition",
+        "why": "High volume, deterministic output, low customer interaction.",
+        "gate": "Output parity + 30 days clean"
+      },
+      {
+        "id": "02",
+        "label": "Cards authorization",
+        "months": "M7–M9",
+        "start": 7,
+        "end": 9,
+        "modules": "CICS auth, rules, limits",
+        "why": "Read-heavy, latency-sensitive; canary by BIN range.",
+        "gate": "Decision parity + rollback drill"
+      },
+      {
+        "id": "03",
+        "label": "Payments posting",
+        "months": "M10–M13",
+        "start": 10,
+        "end": 13,
+        "modules": "CICS + batch posting, ledger, settlement feeds",
+        "why": "Monetary; strict single-writer and reconciliation.",
+        "gate": "Ledger proof + audit sign-off"
+      },
+      {
+        "id": "04",
+        "label": "Lending servicing",
+        "months": "M14–M18",
+        "start": 14,
+        "end": 18,
+        "modules": "CICS + batch servicing, workflow, documents",
+        "why": "Workflow-heavy; decompose by product, not by screen.",
+        "gate": "Business sign-off + 30 days clean"
+      }
+    ],
+    "never": [
+      "No global freeze",
+      "No second ledger",
+      "No unmeasured cutover"
+    ],
+    "note": "Month 18: four domains live, the pattern proven, and the remaining estate sequenced on measured velocity — not a big-bang date."
+  },
+  "data": {
+    "headline": "DB2 stays the system of record.",
+    "lede": "The safest migration is the one where the ledger never moves. New services write through to DB2; CDC gives the cloud an ordered, replayable view.",
+    "guarantees": [
+      {
+        "title": "One writer per record",
+        "body": "Ownership is assigned by table and transaction boundary; no dual-write across stores."
+      },
+      {
+        "title": "Commit-ordered change",
+        "body": "DB2 log capture preserves order; Kafka is replayable; consumers are idempotent."
+      },
+      {
+        "title": "Proof, not sampling",
+        "body": "100% of monetary fields reconcile; 0.01% sample for non-monetary fields."
+      },
+      {
+        "title": "Rollback is a route",
+        "body": "The old path stays warm; reverting is a feature flag, not a data restore."
+      }
+    ],
+    "mechanisms": [
+      {
+        "path": "Write path",
+        "direction": "Spring Boot → DB2",
+        "guarantee": "JDBC / DB2 Connect; same schema and stored procedures",
+        "failure": "Slow query / lock contention → circuit breaker"
+      },
+      {
+        "path": "Change path",
+        "direction": "DB2 → CDC → Kafka",
+        "guarantee": "Commit-ordered, at-least-once, replayable",
+        "failure": "Consumer lag → pause canary"
+      },
+      {
+        "path": "Read models",
+        "direction": "Kafka → services",
+        "guarantee": "Idempotent projections; rebuildable from offset",
+        "failure": "Stale read → serve from DB2"
+      },
+      {
+        "path": "Reconciliation",
+        "direction": "Services ↔ DB2",
+        "guarantee": "Counts, sums and ledger proofs; exception queue",
+        "failure": "Mismatch → block cutover, not production"
+      }
+    ],
+    "cutover": ["Quiesce", "Route", "Verify", "Retire", "Prove"],
+    "callout": "No dual-write. No shadow ledger. No big-bang data migration.",
+    "footnote": "DB2 remains authoritative until a domain has passed reconciliation, audit and a 30-day clean run. Even then, the data contract — not the code — decides the exit."
+  },
+  "pilot": {
+    "headline": "90 days to a fundable answer.",
+    "name": "Codebase X-Ray Assessment",
+    "duration": "90 days · 13 weeks · fixed fee",
+    "price": "$150,000",
+    "credit": "100% credited toward the $1.5M annual enterprise license",
+    "phases": [
+      {
+        "days": "Days 0–15",
+        "title": "Mobilize",
+        "body": "Read-only access, estate inventory, success criteria, security and change-control plan."
+      },
+      {
+        "days": "Days 16–45",
+        "title": "Map",
+        "body": "Parse 41M LOC, 6,200 jobs, 18 CICS regions; build the dependency graph and DB2 lineage."
+      },
+      {
+        "days": "Days 46–70",
+        "title": "Deep dive",
+        "body": "Two candidate modules end-to-end: boundaries, data contracts, seam design, rollback."
+      },
+      {
+        "days": "Days 71–85",
+        "title": "Model",
+        "body": "Wave 1 plan, 3-year TCO, staffing, risk register, license case."
+      },
+      {
+        "days": "Days 86–90",
+        "title": "Readout",
+        "body": "90-minute executive session, 2-page memo, raw artifacts, fund/no-fund recommendation."
+      }
+    ],
+    "deliverables": [
+      {
+        "title": "Estate atlas",
+        "body": "Dependency graph of every in-scope program, job, transaction and DB2 object."
+      },
+      {
+        "title": "Module scorecard",
+        "body": "Top 20 candidates ranked by coupling, change frequency, criticality and testability."
+      },
+      {
+        "title": "DB2 coupling map",
+        "body": "Table/program lineage, access paths, transaction boundaries, hot spots."
+      },
+      {
+        "title": "Strangler sequence",
+        "body": "Four waves, entry/exit criteria, rollback route and named owners."
+      },
+      {
+        "title": "Target architecture",
+        "body": "Spring Boot, Kafka, router, CDC and reconciliation decisions."
+      },
+      {
+        "title": "CFO case",
+        "body": "Baseline, 3-year TCO, pilot-to-license economics and sensitivity."
+      },
+      {
+        "title": "Board readout",
+        "body": "90-minute session, 2-page memo, and the evidence behind both."
+      }
+    ],
+    "need": [
+      "Read-only source snapshot and JCL",
+      "DB2 catalog / DDL and access plans",
+      "CICS definitions and job schedules",
+      "Six SMEs for two-hour sessions"
+    ],
+    "not": [
+      "Not a rewrite",
+      "No production changes",
+      "No data migration",
+      "No vendor lock-in"
+    ],
+    "note": "If the estate does not support a fundable path, we say so at Day 90. The artifacts are yours either way."
+  },
+  "commercial": {
+    "headline": "The pilot is the first $150,000 of the license.",
+    "lede": "A fixed-fee assessment that pays for itself twice: once in evidence, once in credit.",
+    "license": "$1,500,000",
+    "license_note": "annual enterprise license",
+    "credit": "$150,000",
+    "year_one": "$1,350,000",
+    "includes": [
+      "Platform for up to 3,000 MIPS and unlimited modules",
+      "COBOL parsing, Java emission and equivalence evidence",
+      "24×7 support and quarterly model updates",
+      "Named success architect and executive reviews",
+      "Security, audit and deployment documentation"
+    ],
+    "risk": [
+      "Fixed fee. No time-and-materials exposure.",
+      "100% credit against year-one license.",
+      "Artifacts and evidence are yours at Day 90.",
+      "Exit after the pilot with no further obligation."
+    ],
+    "after": [
+      "Day 90 — Readout and fund/no-fund decision",
+      "Day 105 — License execution (credit applied)",
+      "Day 120 — Wave 1 mobilization",
+      "Month 6 — First production cutover"
+    ],
+    "terms": "Indicative commercial terms, subject to master agreement. Pilot fee is fixed for the scope on the preceding page. Credit applies 100% to the first annual license fee if the license is executed within 90 days of the Day 90 readout; otherwise the credit expires. Implementation services are separate and scoped after the X-Ray. License covers up to 3,000 MIPS; overage is pro-rated. No production data is required for the pilot.",
+    "math": "Illustrative: a 5% reduction in a $260M annual run + change base is $13M a year — 8.7× the annual license, before implementation costs."
+  },
+  "decision": {
+    "headline": "Start with the estate. Not the re-platform.",
+    "lede": "A 90-day decision that buys evidence, not another architecture deck.",
+    "asks": [
+      {
+        "title": "Name the executive sponsor",
+        "body": "CTO or COO-level owner with authority to fund Wave 1."
+      },
+      {
+        "title": "Grant read-only access by Day 5",
+        "body": "Source snapshot, DB2 catalog, JCL, CICS definitions and schedules."
+      },
+      {
+        "title": "Assemble six SMEs",
+        "body": "Two hours each in Weeks 2–8; no production changes."
+      }
+    ],
+    "timeline": [
+      "Week 0 — Award and kickoff",
+      "Week 2 — Estate inventory complete",
+      "Week 8 — Two deep dives complete",
+      "Day 90 — Executive readout and decision"
+    ],
+    "success": [
+      "100% of in-scope estate indexed",
+      "Top 20 modules scored; 2 deep dives",
+      "DB2 sync design accepted by the DBA",
+      "Wave 1 plan with a named owner and date"
+    ],
+    "contact": "X-Ray Programs Office · Enterprise Modernization",
+    "disclaimer": "Meridian National Bank is a fictional composite created for this sample blueprint. Estate figures, savings and terms are illustrative and do not represent a real institution. This document is not an offer.",
+    "closing": "Proof, before production."
+  }
+}

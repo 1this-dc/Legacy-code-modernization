@@ -1,0 +1,38 @@
+{
+  "files": [
+    {
+      "path": "cobol/CBACT01C.cbl",
+      "sha256": "084dffb167d4d20da5877bb419f40bf61bcd265c87cdaff89d9725ec565c1bd7"
+    },
+    {
+      "path": "cobol/CBACT04C.cbl",
+      "sha256": "a476003ed270f224e94fb346894114df43914d23a16414482118a7f7ba4eff43"
+    },
+    {
+      "path": "cobol/CBTRN02C.cbl",
+      "sha256": "74ff54fe1f3e0a23f0988957531a3d56699de69845c4f8cf642ff8bb5fc9c846"
+    },
+    {
+      "path": "copybooks/CVACT01Y.cpy",
+      "sha256": "990fefcfe9a108681ec554b3181e307a0115a0f6a88e1b29ea42b80d9c1df340"
+    },
+    {
+      "path": "data/cbact04c_inputs.csv",
+      "sha256": "b047de0b98aea67ffd3059de297edd5535108aa338b16c9cfd54087a3052557f"
+    },
+    {
+      "path": "expected/interest_expected.csv",
+      "sha256": "e525d6f232e0981fc06592e3ce7200a97f48d98d00cf7385633a5b55e4a0e005"
+    },
+    {
+      "path": "jcl/CBACT04C.jcl",
+      "sha256": "cfb1505be7532f64a765d5bfa5579be624b32c93349a0a49a5d4c6490122905c"
+    },
+    {
+      "path": "jcl/CBTRN02C.jcl",
+      "sha256": "400c116e074e02204908de453057bcc1a55e3f13d878cce965036c53fe40f24b"
+    }
+  ],
+  "license": "Apache-2.0",
+  "source": "original fixtures modelled on aws-samples/aws-mainframe-modernization-carddemo"
+}

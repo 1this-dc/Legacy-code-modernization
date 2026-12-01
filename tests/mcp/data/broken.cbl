@@ -1,0 +1,9 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BROKEN.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  WS-A PIC 9(3).
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           COMPUTE = 5.
+           STOP RUN.

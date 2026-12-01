@@ -1,0 +1,13 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. CBACT04C.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  WS-AMOUNT         PIC S9(9)V99 COMP-3.
+       01  WS-FEE            PIC S9(9)V99 COMP-3.
+       01  WS-RATE           PIC S9(1)V9(4) COMP-3 VALUE 0.0175.
+       PROCEDURE DIVISION.
+       2000-CALC-FEE.
+           COMPUTE WS-FEE = WS-AMOUNT * WS-RATE
+           IF WS-FEE < 0
+               MOVE 0 TO WS-FEE
+           END-IF.

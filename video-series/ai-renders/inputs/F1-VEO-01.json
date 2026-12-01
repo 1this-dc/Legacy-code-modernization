@@ -1,0 +1,9 @@
+{
+  "prompt": "Slow cinematic dolly-in on an empty overnight IBM z/OS mainframe operations room in a bank. One ergonomic chair turned away from the consoles. Amber phosphor glow, cold forest-green shadows, dust in projector light, 35mm institutional noir. The room is still and warm; the person is gone. No people, no readable text, no logos, no camera shake.",
+  "image": "C:\\Users\\hoffspring\\.config\\freebuff-desktop\\local-projects\\33ece9bf-7330-4181-a9bc-37db83182b76\\video-series\\assets\\plates\\01-empty-noc.jpg",
+  "aspect_ratio": "16:9",
+  "resolution": "1080p",
+  "duration": 5,
+  "generate_audio": false,
+  "person_generation": "allow_adult"
+}

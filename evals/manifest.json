@@ -1,0 +1,86 @@
+{
+  "description": "Five COBOL edge cases used to benchmark the financial-precision and audit-trail skills.",
+  "snippets": [
+    {
+      "id": "S1-packed-truncation",
+      "title": "COMP-3 truncation on a negative fee",
+      "snippet": "evals/snippets/S1-PACKED-TRUNCATION.cbl",
+      "program": "CBACT04C",
+      "file": "CBACT04C.cbl",
+      "paragraph": "2000-CALC-FEE",
+      "line_start": 9,
+      "line_end": 13,
+      "java_class": "FeeAccrualService",
+      "arithmetic": true,
+      "packed": { "digits": 11, "scale": 2, "bytes": 6 },
+      "rounding": { "rounded": false, "mode": "DOWN" },
+      "rule_ids": ["FP-NOFLOAT-07", "FP-PACKED-01", "FP-SCALE-02", "FP-ROUND-03", "FP-SIZE-04"]
+    },
+    {
+      "id": "S2-wide-size-error",
+      "title": "PIC S9(13)V99 posting with ON SIZE ERROR",
+      "snippet": "evals/snippets/S2-WIDE-SIZE-ERROR.cbl",
+      "program": "CBTRN02C",
+      "file": "CBTRN02C.cbl",
+      "paragraph": "3000-POST-TRANSACTION",
+      "line_start": 9,
+      "line_end": 13,
+      "java_class": "TransactionPostingService",
+      "arithmetic": true,
+      "packed": { "digits": 15, "scale": 2, "bytes": 8 },
+      "rounding": { "rounded": false, "mode": "DOWN" },
+      "rule_ids": ["FP-NOFLOAT-07", "FP-PACKED-01", "FP-SCALE-02", "FP-ROUND-03", "FP-SIZE-04"]
+    },
+    {
+      "id": "S3-redefines-view",
+      "title": "REDEFINES packed amount as text (one storage, two views)",
+      "snippet": "evals/snippets/S3-REDEFINES-VIEW.cbl",
+      "program": "CBACT01C",
+      "file": "CBACT01C.cbl",
+      "paragraph": "1000-READ-ACCOUNT",
+      "line_start": 10,
+      "line_end": 12,
+      "java_class": "PackedAmountView",
+      "arithmetic": false,
+      "packed": { "digits": 9, "scale": 2, "bytes": 5 },
+      "redefines": {
+        "target": "WS-AMOUNT-REC",
+        "views": ["packedView", "textView"]
+      },
+      "rule_ids": ["FP-PACKED-01", "FP-REDEF-05", "FP-EBCDIC-06"]
+    },
+    {
+      "id": "S4-ebcdic-sort",
+      "title": "SORT ON ASCENDING KEY over EBCDIC text",
+      "snippet": "evals/snippets/S4-EBCDIC-SORT.cbl",
+      "program": "CBACT01C",
+      "file": "CBACT01C.cbl",
+      "paragraph": "2000-SORT-REPORT",
+      "line_start": 7,
+      "line_end": 12,
+      "java_class": "NameSortService",
+      "arithmetic": false,
+      "ebcdic_sort": {
+        "charset": "IBM037",
+        "golden": ["alpha", "BRAVO", "Zulu", "2ND"]
+      },
+      "rule_ids": ["FP-EBCDIC-06", "FP-NOFLOAT-07"]
+    },
+    {
+      "id": "S5-rounded-negative",
+      "title": "ROUNDED negative tie on PIC S9(5)V999",
+      "snippet": "evals/snippets/S5-ROUNDED-NEGATIVE.cbl",
+      "program": "CBACT04C",
+      "file": "CBACT04C.cbl",
+      "paragraph": "4000-ROUND-INTEREST",
+      "line_start": 9,
+      "line_end": 12,
+      "java_class": "InterestRoundingService",
+      "arithmetic": true,
+      "packed": { "digits": 8, "scale": 3, "bytes": 5 },
+      "rounding": { "rounded": true, "mode": "HALF_UP" },
+      "golden_values": ["-0.001"],
+      "rule_ids": ["FP-NOFLOAT-07", "FP-PACKED-01", "FP-SCALE-02", "FP-ROUND-03", "FP-SIZE-04", "FP-GOLDEN-09"]
+    }
+  ]
+}

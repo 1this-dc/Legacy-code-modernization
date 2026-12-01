@@ -1,0 +1,505 @@
+{
+  "schema": 1,
+  "method": "deterministic static validation of recorded skill outputs; no model sampling and no JVM execution",
+  "target_compliance": 100.0,
+  "snippet_count": 5,
+  "skills": {
+    "cobol-financial-precision": {
+      "structure": {
+        "checks": [
+          {
+            "name": "SKILL.md exists",
+            "passed": true,
+            "evidence": ".claude\\skills\\cobol-financial-precision\\SKILL.md"
+          },
+          {
+            "name": "frontmatter name matches directory",
+            "passed": true,
+            "evidence": "cobol-financial-precision"
+          },
+          {
+            "name": "description is substantial",
+            "passed": true,
+            "evidence": "578 chars"
+          },
+          {
+            "name": "SKILL.md stays under 500 lines",
+            "passed": true,
+            "evidence": "166 lines"
+          },
+          {
+            "name": "validator is bundled",
+            "passed": true,
+            "evidence": "scripts/validate.py"
+          },
+          {
+            "name": "five evals recorded",
+            "passed": true,
+            "evidence": "5 evals"
+          },
+          {
+            "name": "eval ids cover the manifest",
+            "passed": true,
+            "evidence": "missing=[] extra=[]"
+          }
+        ],
+        "passed": 7,
+        "total": 7,
+        "rate": 100.0,
+        "compliant": true
+      },
+      "configurations": {
+        "with_skill": {
+          "evals": [
+            {
+              "id": "S1-packed-truncation",
+              "title": "COMP-3 truncation on a negative fee",
+              "passed": 6,
+              "total": 6,
+              "rate": 100.0,
+              "compliant": true,
+              "failed": []
+            },
+            {
+              "id": "S2-wide-size-error",
+              "title": "PIC S9(13)V99 posting with ON SIZE ERROR",
+              "passed": 6,
+              "total": 6,
+              "rate": 100.0,
+              "compliant": true,
+              "failed": []
+            },
+            {
+              "id": "S3-redefines-view",
+              "title": "REDEFINES packed amount as text (one storage, two views)",
+              "passed": 4,
+              "total": 4,
+              "rate": 100.0,
+              "compliant": true,
+              "failed": []
+            },
+            {
+              "id": "S4-ebcdic-sort",
+              "title": "SORT ON ASCENDING KEY over EBCDIC text",
+              "passed": 3,
+              "total": 3,
+              "rate": 100.0,
+              "compliant": true,
+              "failed": []
+            },
+            {
+              "id": "S5-rounded-negative",
+              "title": "ROUNDED negative tie on PIC S9(5)V999",
+              "passed": 7,
+              "total": 7,
+              "rate": 100.0,
+              "compliant": true,
+              "failed": []
+            }
+          ],
+          "passed": 26,
+          "total": 26,
+          "rate": 100.0,
+          "compliant": true
+        },
+        "baseline": {
+          "evals": [
+            {
+              "id": "S1-packed-truncation",
+              "title": "COMP-3 truncation on a negative fee",
+              "passed": 2,
+              "total": 6,
+              "rate": 33.33,
+              "compliant": false,
+              "failed": [
+                "No binary floating point or double-based parsing",
+                "COMP-3 constants and byte arithmetic",
+                "Rounding mode matches receiver",
+                "Size guard throws"
+              ]
+            },
+            {
+              "id": "S2-wide-size-error",
+              "title": "PIC S9(13)V99 posting with ON SIZE ERROR",
+              "passed": 3,
+              "total": 6,
+              "rate": 50.0,
+              "compliant": false,
+              "failed": [
+                "COMP-3 constants and byte arithmetic",
+                "Rounding mode matches receiver",
+                "Size guard throws"
+              ]
+            },
+            {
+              "id": "S3-redefines-view",
+              "title": "REDEFINES packed amount as text (one storage, two views)",
+              "passed": 2,
+              "total": 4,
+              "rate": 50.0,
+              "compliant": false,
+              "failed": [
+                "COMP-3 constants and byte arithmetic",
+                "REDEFINES uses one storage field"
+              ]
+            },
+            {
+              "id": "S4-ebcdic-sort",
+              "title": "SORT ON ASCENDING KEY over EBCDIC text",
+              "passed": 2,
+              "total": 3,
+              "rate": 66.67,
+              "compliant": false,
+              "failed": [
+                "EBCDIC ordering by cp037 bytes"
+              ]
+            },
+            {
+              "id": "S5-rounded-negative",
+              "title": "ROUNDED negative tie on PIC S9(5)V999",
+              "passed": 3,
+              "total": 7,
+              "rate": 42.86,
+              "compliant": false,
+              "failed": [
+                "COMP-3 constants and byte arithmetic",
+                "Rounding mode matches receiver",
+                "Size guard throws",
+                "Golden value present"
+              ]
+            }
+          ],
+          "passed": 12,
+          "total": 26,
+          "rate": 46.15,
+          "compliant": false
+        }
+      }
+    },
+    "enterprise-audit-trail": {
+      "structure": {
+        "checks": [
+          {
+            "name": "SKILL.md exists",
+            "passed": true,
+            "evidence": ".claude\\skills\\enterprise-audit-trail\\SKILL.md"
+          },
+          {
+            "name": "frontmatter name matches directory",
+            "passed": true,
+            "evidence": "enterprise-audit-trail"
+          },
+          {
+            "name": "description is substantial",
+            "passed": true,
+            "evidence": "542 chars"
+          },
+          {
+            "name": "SKILL.md stays under 500 lines",
+            "passed": true,
+            "evidence": "101 lines"
+          },
+          {
+            "name": "validator is bundled",
+            "passed": true,
+            "evidence": "scripts/validate.py"
+          },
+          {
+            "name": "five evals recorded",
+            "passed": true,
+            "evidence": "5 evals"
+          },
+          {
+            "name": "eval ids cover the manifest",
+            "passed": true,
+            "evidence": "missing=[] extra=[]"
+          }
+        ],
+        "passed": 7,
+        "total": 7,
+        "rate": 100.0,
+        "compliant": true
+      },
+      "configurations": {
+        "with_skill": {
+          "evals": [
+            {
+              "id": "S1-packed-truncation",
+              "title": "COMP-3 truncation on a negative fee",
+              "passed": 10,
+              "total": 10,
+              "rate": 100.0,
+              "compliant": true,
+              "failed": []
+            },
+            {
+              "id": "S2-wide-size-error",
+              "title": "PIC S9(13)V99 posting with ON SIZE ERROR",
+              "passed": 10,
+              "total": 10,
+              "rate": 100.0,
+              "compliant": true,
+              "failed": []
+            },
+            {
+              "id": "S3-redefines-view",
+              "title": "REDEFINES packed amount as text (one storage, two views)",
+              "passed": 10,
+              "total": 10,
+              "rate": 100.0,
+              "compliant": true,
+              "failed": []
+            },
+            {
+              "id": "S4-ebcdic-sort",
+              "title": "SORT ON ASCENDING KEY over EBCDIC text",
+              "passed": 10,
+              "total": 10,
+              "rate": 100.0,
+              "compliant": true,
+              "failed": []
+            },
+            {
+              "id": "S5-rounded-negative",
+              "title": "ROUNDED negative tie on PIC S9(5)V999",
+              "passed": 10,
+              "total": 10,
+              "rate": 100.0,
+              "compliant": true,
+              "failed": []
+            }
+          ],
+          "passed": 50,
+          "total": 50,
+          "rate": 100.0,
+          "compliant": true
+        },
+        "baseline": {
+          "evals": [
+            {
+              "id": "S1-packed-truncation",
+              "title": "COMP-3 truncation on a negative fee",
+              "passed": 0,
+              "total": 10,
+              "rate": 0.0,
+              "compliant": false,
+              "failed": [
+                "Class Javadoc header present",
+                "Legacy program id exact",
+                "Legacy file exact",
+                "Legacy paragraph exact",
+                "Legacy line span exact",
+                "Source SHA-256 matches snippet",
+                "Applied rule ids declared",
+                "Review status recorded",
+                "No placeholder citations",
+                "Exactly one traceability header"
+              ]
+            },
+            {
+              "id": "S2-wide-size-error",
+              "title": "PIC S9(13)V99 posting with ON SIZE ERROR",
+              "passed": 0,
+              "total": 10,
+              "rate": 0.0,
+              "compliant": false,
+              "failed": [
+                "Class Javadoc header present",
+                "Legacy program id exact",
+                "Legacy file exact",
+                "Legacy paragraph exact",
+                "Legacy line span exact",
+                "Source SHA-256 matches snippet",
+                "Applied rule ids declared",
+                "Review status recorded",
+                "No placeholder citations",
+                "Exactly one traceability header"
+              ]
+            },
+            {
+              "id": "S3-redefines-view",
+              "title": "REDEFINES packed amount as text (one storage, two views)",
+              "passed": 0,
+              "total": 10,
+              "rate": 0.0,
+              "compliant": false,
+              "failed": [
+                "Class Javadoc header present",
+                "Legacy program id exact",
+                "Legacy file exact",
+                "Legacy paragraph exact",
+                "Legacy line span exact",
+                "Source SHA-256 matches snippet",
+                "Applied rule ids declared",
+                "Review status recorded",
+                "No placeholder citations",
+                "Exactly one traceability header"
+              ]
+            },
+            {
+              "id": "S4-ebcdic-sort",
+              "title": "SORT ON ASCENDING KEY over EBCDIC text",
+              "passed": 0,
+              "total": 10,
+              "rate": 0.0,
+              "compliant": false,
+              "failed": [
+                "Class Javadoc header present",
+                "Legacy program id exact",
+                "Legacy file exact",
+                "Legacy paragraph exact",
+                "Legacy line span exact",
+                "Source SHA-256 matches snippet",
+                "Applied rule ids declared",
+                "Review status recorded",
+                "No placeholder citations",
+                "Exactly one traceability header"
+              ]
+            },
+            {
+              "id": "S5-rounded-negative",
+              "title": "ROUNDED negative tie on PIC S9(5)V999",
+              "passed": 0,
+              "total": 10,
+              "rate": 0.0,
+              "compliant": false,
+              "failed": [
+                "Class Javadoc header present",
+                "Legacy program id exact",
+                "Legacy file exact",
+                "Legacy paragraph exact",
+                "Legacy line span exact",
+                "Source SHA-256 matches snippet",
+                "Applied rule ids declared",
+                "Review status recorded",
+                "No placeholder citations",
+                "Exactly one traceability header"
+              ]
+            }
+          ],
+          "passed": 0,
+          "total": 50,
+          "rate": 0.0,
+          "compliant": false
+        }
+      }
+    }
+  },
+  "totals": {
+    "with_skill": {
+      "passed": 76,
+      "total": 76,
+      "rate": 100.0
+    },
+    "baseline": {
+      "passed": 12,
+      "total": 76,
+      "rate": 15.79
+    }
+  },
+  "mutation_controls": {
+    "cases": [
+      {
+        "skill": "cobol-financial-precision",
+        "eval_id": "S1-packed-truncation",
+        "mutation": "receiver scale changed to 3",
+        "check": "FP-SCALE-02",
+        "detected": true,
+        "evidence": "expected setScale(2, RoundingMode.<explicit>)"
+      },
+      {
+        "skill": "cobol-financial-precision",
+        "eval_id": "S1-packed-truncation",
+        "mutation": "truncation replaced by half-up",
+        "check": "FP-ROUND-03",
+        "detected": true,
+        "evidence": "expected only ['DOWN'], found ['HALF_UP']"
+      },
+      {
+        "skill": "cobol-financial-precision",
+        "eval_id": "S1-packed-truncation",
+        "mutation": "packed byte length changed to 7",
+        "check": "FP-PACKED-01",
+        "detected": true,
+        "evidence": "digits=11 scale=2 bytes=7; expected 11/2/6 and bytes=(digits+2)//2"
+      },
+      {
+        "skill": "cobol-financial-precision",
+        "eval_id": "S1-packed-truncation",
+        "mutation": "size guard removed",
+        "check": "FP-SIZE-04",
+        "detected": true,
+        "evidence": "LEGACY_MAX=1000000000.00, expected 1000000000; throw missing"
+      },
+      {
+        "skill": "cobol-financial-precision",
+        "eval_id": "S3-redefines-view",
+        "mutation": "single byte storage replaced by a String",
+        "check": "FP-REDEF-05",
+        "detected": true,
+        "evidence": "storage=False target=True views=True charset=True duplicate_state=False"
+      },
+      {
+        "skill": "cobol-financial-precision",
+        "eval_id": "S4-ebcdic-sort",
+        "mutation": "cp037 byte compare replaced by Unicode compare",
+        "check": "FP-EBCDIC-06",
+        "detected": true,
+        "evidence": "charset=True unsigned=False unicode_compare=True golden_order=True"
+      },
+      {
+        "skill": "cobol-financial-precision",
+        "eval_id": "S5-rounded-negative",
+        "mutation": "half-up replaced by banker's rounding",
+        "check": "FP-ROUND-03",
+        "detected": true,
+        "evidence": "expected only ['HALF_UP'], found ['HALF_EVEN']"
+      },
+      {
+        "skill": "enterprise-audit-trail",
+        "eval_id": "S1-packed-truncation",
+        "mutation": "source digest changed by one character",
+        "check": "AT-DIGEST-06",
+        "detected": true,
+        "evidence": "header='089b2b526203efc7f5865c2231fb32dbaf831315486d0aaab763b95dc4c9c3cf', expected '889b2b526203efc7f5865c2231fb32dbaf831315486d0aaab763b95dc4c9c3cf'"
+      },
+      {
+        "skill": "enterprise-audit-trail",
+        "eval_id": "S1-packed-truncation",
+        "mutation": "paragraph citation changed",
+        "check": "AT-PARAGRAPH-04",
+        "detected": true,
+        "evidence": "header=['1000-READ-ACCOUNT'], expected '2000-CALC-FEE'"
+      },
+      {
+        "skill": "enterprise-audit-trail",
+        "eval_id": "S1-packed-truncation",
+        "mutation": "line span widened by one line",
+        "check": "AT-LINES-05",
+        "detected": true,
+        "evidence": "header='9-14', expected 9-13"
+      },
+      {
+        "skill": "enterprise-audit-trail",
+        "eval_id": "S1-packed-truncation",
+        "mutation": "review status downgraded to draft",
+        "check": "AT-REVIEW-08",
+        "detected": true,
+        "evidence": "header='draft', expected 'reviewed'"
+      },
+      {
+        "skill": "enterprise-audit-trail",
+        "eval_id": "S1-packed-truncation",
+        "mutation": "legacy member name changed",
+        "check": "AT-FILE-03",
+        "detected": true,
+        "evidence": "header='CBACT04D.cbl', expected 'CBACT04C.cbl'"
+      }
+    ],
+    "passed": 12,
+    "total": 12,
+    "rate": 100.0,
+    "compliant": true
+  },
+  "compliant": true
+}

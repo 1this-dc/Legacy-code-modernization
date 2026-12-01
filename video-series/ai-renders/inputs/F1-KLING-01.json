@@ -1,0 +1,7 @@
+{
+  "prompt": "Macro cinematic shot starting from the provided still: vintage IBM mainframe tape reels turning slowly beside a continuous-feed COBOL green-bar printout on a metal desk. Warm orange emergency light, deep forest shadows, dust motes, shallow depth of field. Controlled mechanical drift; no fast moves. No people, no readable text, no logos.",
+  "image": "assets/plates/02-tape-cobol.jpg",
+  "aspect_ratio": "16:9",
+  "resolution": "1080p",
+  "duration": 5
+}

@@ -1,0 +1,11 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. CICSPROG.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  WS-A PIC 9(3).
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           EXEC CICS
+               LINK PROGRAM('OTHER')
+           END-EXEC
+           STOP RUN.

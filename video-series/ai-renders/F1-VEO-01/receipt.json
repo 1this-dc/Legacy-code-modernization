@@ -1,0 +1,19 @@
+{
+  "shot": "F1-VEO-01",
+  "model": "google/veo-3-1@7f787na0",
+  "command": [
+    "C:\\Users\\hoffspring\\.local\\bin\\belt.EXE",
+    "app",
+    "run",
+    "google/veo-3-1@7f787na0",
+    "--input",
+    "C:\\Users\\hoffspring\\.config\\freebuff-desktop\\local-projects\\33ece9bf-7330-4181-a9bc-37db83182b76\\video-series\\ai-renders\\inputs\\F1-VEO-01.json",
+    "--download",
+    "C:\\Users\\hoffspring\\.config\\freebuff-desktop\\local-projects\\33ece9bf-7330-4181-a9bc-37db83182b76\\video-series\\ai-renders\\F1-VEO-01",
+    "-o",
+    "C:\\Users\\hoffspring\\.config\\freebuff-desktop\\local-projects\\33ece9bf-7330-4181-a9bc-37db83182b76\\video-series\\ai-renders\\F1-VEO-01\\result.json"
+  ],
+  "returncode": 9,
+  "stdout": "",
+  "stderr": "Uploading 01-empty-noc.jpg...\n\u00e2\u0153\u2014 failed to submit task: insufficient balance ($0.00). spending stops at $0.00 \u00e2\u20ac\u201d add credits or enable auto top-up \u00e2\u20ac\u201d add credits at: https://app.inference.sh/settings/billing\n\n"
+}

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>X-Ray · Codebase ledger</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body class="h-full bg-paper text-ink font-sans antialiased">
+  <div class="flex min-h-full flex-col">
+    <header class="border-b border-rule">
+      <div class="flex flex-wrap items-baseline justify-between gap-3 px-6 py-4">
+        <div class="flex items-baseline gap-3">
+          <span class="font-serif text-2xl leading-none tracking-tight">X-Ray</span>
+          <span class="text-[13px] text-muted">Codebase ledger for {{ snapshot.programs|length }} programs</span>
+        </div>
+        <div class="flex items-center gap-5">
+          <span id="snapshot-hash" class="font-mono text-[11px] text-muted">sha256 ·</span>
+          <button id="theme-toggle" type="button"
+                  class="border border-rule px-2.5 py-1 font-mono text-[11px] text-muted hover:text-ink">
+            Contrast
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex min-h-0 flex-1 flex-col md:flex-row">
+      <nav class="shrink-0 border-b border-rule px-4 py-4 md:w-60 md:border-b-0 md:border-r md:py-6">
+        <p class="mb-3 px-2 text-[11px] text-muted">Views</p>
+        <div class="flex gap-1 md:flex-col" role="tablist" aria-label="Dashboard views">
+          <button role="tab" data-view="graph" aria-selected="true"
+                  class="view-tab flex-1 border-l-2 border-verified bg-panel px-3 py-2 text-left text-sm md:flex-none">
+            Dependency graph
+            <span class="mt-0.5 block font-mono text-[11px] text-muted" id="tab-graph-meta">—</span>
+          </button>
+          <button role="tab" data-view="diff" aria-selected="false"
+                  class="view-tab flex-1 border-l-2 border-transparent px-3 py-2 text-left text-sm text-muted hover:text-ink md:flex-none">
+            Rule inspector
+            <span class="mt-0.5 block font-mono text-[11px]" id="tab-diff-meta">—</span>
+          </button>
+          <button role="tab" data-view="parity" aria-selected="false"
+                  class="view-tab flex-1 border-l-2 border-transparent px-3 py-2 text-left text-sm text-muted hover:text-ink md:flex-none">
+            Equivalence
+            <span class="mt-0.5 block font-mono text-[11px]" id="tab-parity-meta">—</span>
+          </button>
+        </div>
+
+        <div class="mt-8 hidden md:block">
+          <p class="mb-2 px-2 text-[11px] text-muted">Legend</p>
+          <ul class="space-y-1.5 px-2 font-mono text-[11px] text-muted">
+            <li class="flex items-center gap-2"><span class="inline-block h-2 w-2 bg-ink"></span>program</li>
+            <li class="flex items-center gap-2"><span class="inline-block h-2 w-2 border border-ink"></span>copybook</li>
+            <li class="flex items-center gap-2"><span class="inline-block h-2 w-2 bg-slate"></span>jcl / dataset</li>
+            <li class="flex items-center gap-2"><span class="inline-block h-2 w-2 bg-verified"></span>db2 table</li>
+            <li class="flex items-center gap-2"><span class="inline-block h-2 w-2 bg-amber"></span>dead code</li>
+          </ul>
+        </div>
+      </nav>
+
+      <main class="min-w-0 flex-1">
+        <section id="view-graph" class="settle">
+          <div class="flex items-baseline justify-between border-b border-rule px-6 py-3">
+            <h2 class="font-serif text-lg">Mainframe dependency graph</h2>
+            <div class="flex items-center gap-4 font-mono text-[11px] text-muted">
+              <span id="graph-counts">—</span>
+              <button id="relayout" type="button" class="border border-rule px-2 py-0.5 hover:text-ink">Re-lay</button>
+            </div>
+          </div>
+          <div class="flex flex-col lg:flex-row">
+            <div class="relative min-h-[420px] flex-1">
+              <div id="cy" class="absolute inset-0" role="img"
+                   aria-label="Dependency graph of programs, copybooks, JCL and DB2 tables"></div>
+              <p id="graph-empty" class="absolute inset-0 hidden place-items-center p-8 text-sm text-muted">
+                No graph data in this snapshot.
+              </p>
+            </div>
+            <aside class="border-t border-rule p-5 lg:w-80 lg:shrink-0 lg:border-l lg:border-t-0">
+              <p class="text-[11px] text-muted">Selected</p>
+              <div id="node-detail" class="mt-2 space-y-2 text-sm">
+                <p class="text-muted">Select a node to inspect its edges and status.</p>
+              </div>
+              <div class="mt-6 border-t border-rule pt-4">
+                <p class="text-[11px] text-muted">Unreachable paragraphs</p>
+                <ul id="dead-list" class="mt-2 space-y-1 font-mono text-[11px]"></ul>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="view-diff" class="hidden">
+          <div class="border-b border-rule px-6 py-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 class="font-serif text-lg">Original · rule · target</h2>
+              <div id="program-tabs" class="flex flex-wrap gap-1"></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 divide-y divide-rule lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+            <article class="min-w-0">
+              <h3 class="flex items-baseline justify-between border-b border-rule px-4 py-2 text-[11px] text-muted">
+                <span>COBOL source</span><span id="cobol-file" class="font-mono"></span>
+              </h3>
+              <pre id="cobol-pane" class="max-h-[62vh] overflow-auto p-4 font-mono text-[11.5px] leading-[1.55]"></pre>
+            </article>
+            <article class="min-w-0">
+              <h3 class="border-b border-rule px-4 py-2 text-[11px] text-muted">Extracted rules</h3>
+              <div id="rule-pane" class="max-h-[62vh] space-y-3 overflow-auto p-4"></div>
+            </article>
+            <article class="min-w-0">
+              <h3 class="flex items-baseline justify-between border-b border-rule px-4 py-2 text-[11px] text-muted">
+                <span>Generated Spring Boot</span><span class="font-mono">@Service</span>
+              </h3>
+              <pre id="java-pane" class="max-h-[62vh] overflow-auto p-4 font-mono text-[11.5px] leading-[1.55]"></pre>
+            </article>
+          </div>
+        </section>
+
+        <section id="view-parity" class="hidden">
+          <div class="flex items-baseline justify-between border-b border-rule px-6 py-3">
+            <h2 class="font-serif text-lg">Equivalence verification</h2>
+            <span id="parity-oracle" class="font-mono text-[11px] text-muted">—</span>
+          </div>
+          <div class="grid grid-cols-1 border-b border-rule md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <div class="border-b border-rule px-6 py-6 md:border-b-0 md:border-r">
+              <p id="parity-percent" class="font-serif text-6xl leading-none tracking-tight">—</p>
+              <p class="mt-2 text-sm text-muted">penny-for-penny agreement</p>
+              <p id="parity-detail" class="mt-4 font-mono text-[11px] text-muted">—</p>
+            </div>
+            <div class="px-6 py-6">
+              <table class="w-full text-left text-sm">
+                <thead class="border-b border-rule font-mono text-[11px] text-muted">
+                  <tr>
+                    <th class="py-2 pr-4 font-normal">Case</th>
+                    <th class="py-2 pr-4 font-normal">Input</th>
+                    <th class="py-2 pr-4 text-right font-normal">Expected</th>
+                    <th class="py-2 pr-4 text-right font-normal">Actual</th>
+                    <th class="py-2 pr-4 text-right font-normal">Delta</th>
+                    <th class="py-2 font-normal">Result</th>
+                  </tr>
+                </thead>
+                <tbody id="parity-rows" class="font-mono text-[12px]"></tbody>
+              </table>
+              <p id="junit-note" class="mt-4 text-[11px] text-muted">—</p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="/static/vendor/cytoscape.min.js"></script>
+  <script src="/static/graph.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

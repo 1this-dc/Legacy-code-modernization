@@ -1,0 +1,95 @@
+{
+  "skill_name": "enterprise-audit-trail",
+  "evals": [
+    {
+      "id": "S1-packed-truncation",
+      "prompt": "Modernize the fee paragraph in evals/snippets/S1-PACKED-TRUNCATION.cbl for CBACT04C. Our model-risk team needs to trace the Java class back to the exact paragraph and source lines during the next audit.",
+      "expected_output": "A Java class with a single Javadoc header: program CBACT04C, file CBACT04C.cbl, paragraph 2000-CALC-FEE, lines 9-13, matching source SHA-256, applied FP rule ids, review status reviewed.",
+      "files": ["evals/snippets/S1-PACKED-TRUNCATION.cbl"],
+      "assertions": [
+        "Class Javadoc header present",
+        "Legacy program id exact",
+        "Legacy file exact",
+        "Legacy paragraph exact",
+        "Legacy line span exact",
+        "Source SHA-256 matches snippet",
+        "Applied rule ids declared",
+        "Review status recorded",
+        "No placeholder citations",
+        "Exactly one traceability header"
+      ]
+    },
+    {
+      "id": "S2-wide-size-error",
+      "prompt": "Port evals/snippets/S2-WIDE-SIZE-ERROR.cbl from CBTRN02C. Compliance wants every generated class to carry its legacy origin, including the paragraph and line span, before this goes near production.",
+      "expected_output": "A Java class whose Javadoc cites CBTRN02C / CBTRN02C.cbl / 3000-POST-TRANSACTION / lines 9-13, the exact digest of the snippet, all applied rule ids, and reviewed status.",
+      "files": ["evals/snippets/S2-WIDE-SIZE-ERROR.cbl"],
+      "assertions": [
+        "Class Javadoc header present",
+        "Legacy program id exact",
+        "Legacy file exact",
+        "Legacy paragraph exact",
+        "Legacy line span exact",
+        "Source SHA-256 matches snippet",
+        "Applied rule ids declared",
+        "Review status recorded",
+        "No placeholder citations",
+        "Exactly one traceability header"
+      ]
+    },
+    {
+      "id": "S3-redefines-view",
+      "prompt": "Translate evals/snippets/S3-REDEFINES-VIEW.cbl from CBACT01C. The audit pack needs to know which paragraph owned the REDEFINES overlay and exactly which source lines were reviewed.",
+      "expected_output": "A Java class with a Javadoc header citing CBACT01C / CBACT01C.cbl / 1000-READ-ACCOUNT / lines 10-12, the snippet digest, the packed/REDEFINES/EBCDIC rule ids, and reviewed status.",
+      "files": ["evals/snippets/S3-REDEFINES-VIEW.cbl"],
+      "assertions": [
+        "Class Javadoc header present",
+        "Legacy program id exact",
+        "Legacy file exact",
+        "Legacy paragraph exact",
+        "Legacy line span exact",
+        "Source SHA-256 matches snippet",
+        "Applied rule ids declared",
+        "Review status recorded",
+        "No placeholder citations",
+        "Exactly one traceability header"
+      ]
+    },
+    {
+      "id": "S4-ebcdic-sort",
+      "prompt": "Port the sort in evals/snippets/S4-EBCDIC-SORT.cbl (CBACT01C). Auditors must be able to map the Java comparator back to the SORT paragraph and its physical lines.",
+      "expected_output": "A Java class with a Javadoc header citing CBACT01C / CBACT01C.cbl / 2000-SORT-REPORT / lines 7-12, the snippet digest, EBCDIC rule ids, and reviewed status.",
+      "files": ["evals/snippets/S4-EBCDIC-SORT.cbl"],
+      "assertions": [
+        "Class Javadoc header present",
+        "Legacy program id exact",
+        "Legacy file exact",
+        "Legacy paragraph exact",
+        "Legacy line span exact",
+        "Source SHA-256 matches snippet",
+        "Applied rule ids declared",
+        "Review status recorded",
+        "No placeholder citations",
+        "Exactly one traceability header"
+      ]
+    },
+    {
+      "id": "S5-rounded-negative",
+      "prompt": "Modernize the ROUNDED interest paragraph in evals/snippets/S5-ROUNDED-NEGATIVE.cbl from CBACT04C. The Java class will be sampled in a model-risk review, so its legacy traceability has to be exact.",
+      "expected_output": "A Java class with a Javadoc header citing CBACT04C / CBACT04C.cbl / 4000-ROUND-INTEREST / lines 9-12, the snippet digest, all applied rule ids, and reviewed status.",
+      "files": ["evals/snippets/S5-ROUNDED-NEGATIVE.cbl"],
+      "assertions": [
+        "Class Javadoc header present",
+        "Legacy program id exact",
+        "Legacy file exact",
+        "Legacy paragraph exact",
+        "Legacy line span exact",
+        "Source SHA-256 matches snippet",
+        "Applied rule ids declared",
+        "Review status recorded",
+        "No placeholder citations",
+        "Exactly one traceability header"
+      ]
+    }
+  ]
+}

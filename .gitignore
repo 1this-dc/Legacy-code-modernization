@@ -1,0 +1,37 @@
+# --- Python ---
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+dist/
+*.whl
+
+# --- Local build output / toolchain ---
+.tools/
+build/
+
+# --- Node ---
+node_modules/
+
+# --- Freebuff local project marker ---
+.freebuff/
+
+# --- Binaries ---
+*.exe
+*.dll
+*.so
+*.dylib
+
+# --- Video pipeline (paused; media stays on disk, not in git) ---
+video-series/.vendor/
+video-series/clips/
+video-series/audio/
+video-series/storyboards/
+video-series/assets/
+*.mp4
+*.wav
+
+# --- Generated blueprint renders ---
+blueprints/executive-migration/out/

@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1920, initial-scale=1" />
+<title>X-Ray Field Films</title>
+<style>
+@font-face{font-family:"Plex Serif";src:url("../assets/fonts/plex-serif-400.woff2") format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:"Plex Serif";src:url("../assets/fonts/plex-serif-600.woff2") format("woff2");font-weight:600;font-style:normal}
+@font-face{font-family:"Plex Sans";src:url("../assets/fonts/plex-sans-400.woff2") format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:"Plex Sans";src:url("../assets/fonts/plex-sans-600.woff2") format("woff2");font-weight:600;font-style:normal}
+@font-face{font-family:"Plex Mono";src:url("../assets/fonts/plex-mono-400.woff2") format("woff2");font-weight:400;font-style:normal}
+
+:root{
+  --bg:#09110e;
+  --bg2:#0d1915;
+  --paper:#f2ede1;
+  --paper-dim:#cfc9ba;
+  --ink:#0a1410;
+  --orange:#e25a2c;
+  --orange-hi:#ff7b45;
+  --teal:#38a58a;
+  --teal-hi:#62d2b3;
+  --blue:#4f91a8;
+  --amber:#d9a24a;
+  --muted:#8fa39a;
+  --rule:rgba(242,237,225,.18);
+  --rule-soft:rgba(242,237,225,.09);
+  --serif:"Plex Serif",Georgia,serif;
+  --sans:"Plex Sans",Arial,sans-serif;
+  --mono:"Plex Mono","Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
+body{font-family:var(--sans);color:var(--paper)}
+#frame{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg);isolation:isolate}
+#frame::before{
+  content:"";position:absolute;inset:0;z-index:90;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 40%,transparent 42%,rgba(0,0,0,.52) 100%);
+}
+#frame::after{
+  content:"";position:absolute;inset:-50%;z-index:91;pointer-events:none;opacity:.12;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
+  animation:none;
+}
+.film{position:absolute;inset:0;display:none}
+.film.active{display:block}
+.scene{position:absolute;inset:0;display:none;overflow:hidden;background:var(--bg)}
+.scene.on{display:block}
+.plate{position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;filter:saturate(.78) contrast(1.08) brightness(.68);will-change:transform}
+.plate.soft{filter:saturate(.62) contrast(1.04) brightness(.42)}
+.wash{position:absolute;inset:0;pointer-events:none}
+.wash-left{background:linear-gradient(90deg,rgba(5,12,9,.96) 0%,rgba(5,12,9,.82) 38%,rgba(5,12,9,.16) 72%,rgba(5,12,9,.4) 100%)}
+.wash-bottom{background:linear-gradient(0deg,rgba(5,12,9,.96) 0%,rgba(5,12,9,.55) 34%,transparent 70%)}
+.wash-top{background:linear-gradient(180deg,rgba(5,12,9,.94) 0%,transparent 34%)}
+.wash-orange{background:radial-gradient(ellipse at 72% 38%,rgba(190,65,26,.2),transparent 52%),linear-gradient(90deg,rgba(5,12,9,.95),rgba(5,12,9,.25))}
+.wash-teal{background:radial-gradient(ellipse at 72% 46%,rgba(17,83,70,.3),transparent 56%),linear-gradient(90deg,rgba(5,12,9,.96),rgba(5,12,9,.3))}
+
+/* Chrome */
+#topbar{position:absolute;left:0;right:0;top:0;height:76px;z-index:60;display:flex;align-items:center;justify-content:space-between;padding:0 62px;border-bottom:1px solid var(--rule-soft);background:linear-gradient(180deg,rgba(5,12,9,.9),rgba(5,12,9,.28))}
+.brand{display:flex;align-items:center;gap:18px}
+.brand-mark{font-family:var(--serif);font-size:26px;letter-spacing:-.04em}
+.brand-sep{width:1px;height:22px;background:var(--rule)}
+.brand-film{font-family:var(--mono);font-size:16px;letter-spacing:.11em;color:var(--paper-dim);text-transform:uppercase}
+.top-right{display:flex;align-items:center;gap:26px;font-family:var(--mono);font-size:15px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.top-right .timer{color:var(--paper);font-variant-numeric:tabular-nums}
+#bottombar{position:absolute;left:0;right:0;bottom:0;height:58px;z-index:60;display:flex;align-items:center;justify-content:space-between;padding:0 62px;border-top:1px solid var(--rule-soft);background:linear-gradient(0deg,rgba(5,12,9,.94),rgba(5,12,9,.22));font-family:var(--mono);font-size:13px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+#bottombar b{color:var(--paper-dim);font-weight:400}
+#progress-track{position:absolute;left:0;right:0;bottom:57px;height:2px;z-index:61;background:rgba(242,237,225,.08)}
+#progress{height:100%;width:0;background:var(--orange);box-shadow:0 0 14px rgba(226,90,44,.6)}
+#flash{position:absolute;inset:0;z-index:80;pointer-events:none;opacity:0;background:var(--paper)}
+#counter{position:absolute;right:62px;top:98px;z-index:62;font-family:var(--mono);font-size:14px;color:var(--muted);letter-spacing:.12em;text-align:right}
+#timecode{color:var(--paper-dim);font-variant-numeric:tabular-nums}
+
+/* Shared composition */
+.pad{position:absolute;left:86px;top:154px;z-index:10;width:1120px}
+.kicker{display:flex;align-items:center;gap:14px;font-family:var(--mono);font-size:17px;letter-spacing:.14em;text-transform:uppercase;color:var(--orange-hi);margin-bottom:30px}
+.kicker .dot{width:8px;height:8px;background:var(--orange);display:inline-block}
+.kicker .muted{color:var(--muted)}
+.display{font-family:var(--serif);font-weight:600;font-size:112px;line-height:.94;letter-spacing:-.045em;text-shadow:0 3px 30px rgba(0,0,0,.35)}
+.display.sm{font-size:92px}
+.display .em{color:var(--orange-hi);font-style:normal}
+.display .paper{color:var(--paper)}
+.lede{font-family:var(--sans);font-weight:400;font-size:31px;line-height:1.35;color:var(--paper-dim);max-width:870px;margin-top:32px}
+.rule{height:1px;background:var(--rule);width:100%;margin:32px 0}
+.rule.orange{background:var(--orange);width:170px;height:3px;margin:26px 0}
+.mono-label{font-family:var(--mono);font-size:18px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.mono-label b{color:var(--paper);font-weight:400}
+.stat-row{display:flex;gap:50px;align-items:flex-end;margin-top:34px}
+.stat{border-left:1px solid var(--rule);padding-left:18px}
+.stat .n{font-family:var(--mono);font-size:43px;color:var(--paper);font-variant-numeric:tabular-nums;line-height:1}
+.stat .l{font-family:var(--mono);font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.tag{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--rule);padding:10px 14px;font-family:var(--mono);font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--paper-dim);background:rgba(8,17,14,.58)}
+.tag.orange{border-color:rgba(226,90,44,.55);color:var(--orange-hi)}
+.tag.teal{border-color:rgba(56,165,138,.55);color:var(--teal-hi)}
+.tag .sq{width:7px;height:7px;background:currentColor;display:inline-block}
+.corner{position:absolute;z-index:12;width:34px;height:34px;border-color:rgba(242,237,225,.35);border-style:solid;pointer-events:none}
+.corner.tl{left:34px;top:102px;border-width:1px 0 0 1px}
+.corner.tr{right:34px;top:102px;border-width:1px 1px 0 0}
+.corner.bl{left:34px;bottom:84px;border-width:0 0 1px 1px}
+.corner.br{right:34px;bottom:84px;border-width:0 1px 1px 0}
+.ghost{position:absolute;z-index:2;right:-18px;bottom:88px;font-family:var(--serif);font-weight:600;font-size:380px;line-height:.8;letter-spacing:-.07em;color:rgba(242,237,225,.035);pointer-events:none;white-space:nowrap}
+
+/* Film 1 */
+#f1a .display{max-width:1130px}
+#f1a .kicker{margin-bottom:54px}
+.timer-ring{position:absolute;right:92px;top:136px;z-index:12;width:196px;height:196px;border-radius:50%;background:conic-gradient(var(--orange) calc(var(--p,0)*1%),rgba(242,237,225,.12) 0);display:grid;place-items:center;filter:drop-shadow(0 0 20px rgba(226,90,44,.18))}
+.timer-ring::before{content:"";position:absolute;inset:8px;border-radius:50%;background:rgba(6,14,11,.9)}
+.timer-inner{position:relative;text-align:center}
+.timer-inner .big{font-family:var(--mono);font-size:43px;line-height:1;color:var(--paper)}
+.timer-inner .small{font-family:var(--mono);font-size:13px;letter-spacing:.12em;color:var(--muted);margin-top:9px;text-transform:uppercase}
+#f1b .display{font-size:94px;max-width:1070px}
+.retire-badge{position:absolute;right:110px;top:240px;z-index:12;text-align:right}
+.retire-badge .n{font-family:var(--mono);font-size:154px;line-height:.85;color:var(--orange-hi)}
+.retire-badge .l{font-family:var(--mono);font-size:16px;letter-spacing:.14em;text-transform:uppercase;color:var(--paper-dim);margin-top:18px;border-top:1px solid var(--rule);padding-top:14px}
+#f1c .amount{font-family:var(--mono);font-size:198px;line-height:.9;letter-spacing:-.08em;color:var(--paper);margin:12px 0 18px;font-variant-numeric:tabular-nums}
+#f1c .amount .cents{color:var(--orange-hi)}
+#f1c .display{font-size:70px;margin-top:46px}
+#f1c .side-note{position:absolute;right:92px;top:250px;z-index:12;width:300px;text-align:right}
+#f1c .side-note .big{font-family:var(--mono);font-size:56px;color:var(--orange-hi);line-height:1}
+#f1c .side-note .small{font-family:var(--mono);font-size:14px;line-height:1.6;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-top:12px}
+.trap-field{position:absolute;inset:0;z-index:3;opacity:.62}
+.trap-field svg{width:100%;height:100%}
+.trap-line{stroke:rgba(226,90,44,.42);stroke-width:1.6;fill:none}
+.trap-line.hot{stroke:rgba(255,123,69,.9);stroke-width:2.4;filter:drop-shadow(0 0 5px rgba(226,90,44,.5))}
+.trap-node{fill:rgba(226,90,44,.8);stroke:var(--orange-hi);stroke-width:1}
+#f1d .pad{top:186px}
+#f1d .display{font-size:94px;max-width:1180px}
+#f1d .lede{max-width:830px}
+#f1e .pad{width:520px;top:170px}
+#f1e .display{font-size:86px}
+#f1e .lede{font-size:25px;line-height:1.45}
+.graph-wrap{position:absolute;left:646px;top:146px;width:1200px;height:790px;z-index:8;border:1px solid var(--rule);background:linear-gradient(180deg,rgba(7,17,13,.92),rgba(7,17,13,.74));box-shadow:0 30px 80px rgba(0,0,0,.34)}
+.graph-head{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--rule-soft);font-family:var(--mono);font-size:14px;letter-spacing:.11em;color:var(--muted);text-transform:uppercase}
+.graph-head b{color:var(--paper);font-weight:400}
+.graph-body{position:relative;height:664px;margin:12px 18px;overflow:hidden}
+#graph-edges{position:absolute;inset:0;width:100%;height:100%}
+.gnode{position:absolute;transform:translate(-50%,-50%);min-width:124px;padding:11px 13px;border:1px solid rgba(242,237,225,.32);background:rgba(12,25,20,.94);font-family:var(--mono);font-size:16px;letter-spacing:.03em;color:var(--paper);text-align:center;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.gnode .kind{display:block;font-size:10px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;margin-top:5px}
+.gnode.program{border-color:rgba(242,237,225,.55)}
+.gnode.copybook{border-style:dashed;border-color:var(--blue)}
+.gnode.table{border-color:rgba(56,165,138,.8);background:rgba(11,43,35,.96)}
+.gnode.jcl,.gnode.dataset{border-color:rgba(143,163,154,.4);color:var(--paper-dim)}
+.gnode.dead{border-color:var(--amber);color:var(--amber);background:rgba(48,35,14,.94)}
+.gnode.dead::after{content:"DEAD";position:absolute;right:-10px;top:-10px;background:var(--amber);color:var(--ink);font-size:9px;letter-spacing:.08em;padding:2px 4px}
+.graph-foot{position:absolute;left:24px;right:24px;bottom:16px;display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;letter-spacing:.09em;color:var(--muted);text-transform:uppercase}
+.graph-stamp{position:absolute;right:28px;top:24px;z-index:6;border:1px solid rgba(56,165,138,.7);color:var(--teal-hi);font-family:var(--mono);font-size:12px;letter-spacing:.12em;padding:9px 12px;text-transform:uppercase;transform:rotate(-3deg);background:rgba(8,20,16,.86)}
+#f1f .pad{top:180px}
+#f1f .display{font-size:150px;line-height:.84;max-width:1450px}
+#f1f .display .thin{color:var(--paper-dim)}
+#f1f .cta-row{display:flex;align-items:flex-end;justify-content:space-between;width:1660px;margin-top:70px}
+#f1f .cta-left{font-family:var(--mono);font-size:18px;letter-spacing:.13em;line-height:1.8;text-transform:uppercase;color:var(--muted)}
+#f1f .cta-left b{color:var(--paper);font-weight:400}
+
+/* Film 2 */
+#f2a .display{font-size:104px;max-width:1520px}
+#f2a .lede{font-size:34px;color:var(--orange-hi);font-family:var(--serif);font-style:italic;max-width:1100px}
+#f2a .top-corner{position:absolute;right:92px;top:150px;z-index:12;text-align:right;font-family:var(--mono);color:var(--muted);font-size:14px;letter-spacing:.12em;line-height:1.8;text-transform:uppercase}
+.terminal-stage{position:absolute;left:62px;right:62px;top:238px;bottom:84px;z-index:8;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.tpane{position:relative;border:1px solid rgba(242,237,225,.25);background:rgba(5,15,11,.9);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.tpane::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 4px)}
+.tpane-head{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid rgba(242,237,225,.15);font-family:var(--mono);font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tpane-head .lights{display:flex;gap:6px}
+.tpane-head .lights i{width:7px;height:7px;border-radius:50%;background:var(--muted);opacity:.5;display:block}
+.tpane-head.legacy{color:var(--amber)}
+.tpane-head.junit{color:var(--teal-hi)}
+.term-body{padding:18px 22px;font-family:var(--mono);font-size:16px;line-height:1.62;color:#c6d4ca;white-space:pre-wrap}
+.term-body .dim{color:#72877c}
+.term-body .amber{color:var(--amber)}
+.term-body .green{color:var(--teal-hi)}
+.term-body .orange{color:var(--orange-hi)}
+.term-body .paper{color:var(--paper)}
+.counter-wrap{position:absolute;left:50%;top:92px;transform:translateX(-50%);z-index:14;text-align:center;pointer-events:none}
+.counter-wrap .n{font-family:var(--mono);font-size:80px;line-height:.9;letter-spacing:-.05em;color:var(--paper);font-variant-numeric:tabular-nums;text-shadow:0 3px 28px rgba(0,0,0,.6)}
+.counter-wrap .l{font-family:var(--mono);font-size:12px;letter-spacing:.16em;color:var(--orange-hi);text-transform:uppercase;margin-top:7px}
+.counter-wrap .target{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--muted);margin-top:5px;text-transform:uppercase}
+.runner-bar{position:absolute;left:62px;right:62px;bottom:74px;z-index:12;height:10px;background:rgba(242,237,225,.09);border:1px solid rgba(242,237,225,.1)}
+.runner-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--orange),var(--teal))}
+.test-list{display:flex;flex-direction:column;gap:3px;margin-top:14px}
+.test-row{display:grid;grid-template-columns:68px 1fr 96px 32px;gap:8px;align-items:center;font-family:var(--mono);font-size:14px;line-height:1.35;color:#8da398;border-bottom:1px solid rgba(242,237,225,.06);padding:4px 0}
+.test-row .id{color:#6f8279}
+.test-row .amt{text-align:right;color:#b5c5bb;font-variant-numeric:tabular-nums}
+.test-row .ok{color:var(--teal-hi);text-align:right;font-weight:400}
+.test-row.hot{color:var(--paper);background:rgba(56,165,138,.09)}
+.test-row.hot .ok{color:var(--teal-hi)}
+.green-wash{position:absolute;inset:0;z-index:9;background:linear-gradient(90deg,transparent,rgba(56,165,138,.2),transparent);opacity:0;pointer-events:none;mix-blend-mode:screen}
+.diff-panel{position:absolute;left:86px;right:86px;bottom:118px;z-index:14;border:1px solid var(--rule);background:rgba(7,17,13,.94);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.diff-head{display:flex;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--rule-soft);font-family:var(--mono);font-size:14px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.diff-grid{display:grid;grid-template-columns:1fr 1fr 1fr;padding:30px 28px 26px}
+.diff-cell{padding:0 28px;border-left:1px solid var(--rule-soft)}
+.diff-cell:first-child{border-left:0;padding-left:0}
+.diff-cell .k{font-family:var(--mono);font-size:13px;letter-spacing:.13em;color:var(--muted);text-transform:uppercase;margin-bottom:12px}
+.diff-cell .v{font-family:var(--mono);font-size:77px;line-height:1;letter-spacing:-.05em;color:var(--paper);font-variant-numeric:tabular-nums}
+.diff-cell .v.green{color:var(--teal-hi)}
+.diff-cell .v.orange{color:var(--orange-hi)}
+.diff-foot{display:flex;justify-content:space-between;padding:14px 22px;border-top:1px solid var(--rule-soft);font-family:var(--mono);font-size:12px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+#f2c .pad{top:160px}
+#f2c .display{font-size:92px}
+#f2c .lede{font-size:30px}
+#f2c .diff-panel{bottom:142px}
+.evidence-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:34px;margin-top:30px}
+.evidence-card{border:1px solid var(--rule);background:rgba(8,20,16,.72);padding:24px}
+.evidence-card .big{font-family:var(--mono);font-size:88px;line-height:.9;color:var(--teal-hi);font-variant-numeric:tabular-nums}
+.evidence-card .lbl{font-family:var(--mono);font-size:14px;letter-spacing:.13em;color:var(--muted);text-transform:uppercase;margin-top:12px}
+.xml{font-family:var(--mono);font-size:14px;line-height:1.65;color:#9bb0a4;white-space:pre-wrap}
+.xml .tag{color:var(--blue)}
+.xml .ok{color:var(--teal-hi)}
+#f2d .pad{top:142px;width:1250px}
+#f2d .display{font-size:70px}
+#f2d .lede{font-size:25px;max-width:1050px}
+#f2e .display{font-size:134px;max-width:1680px;line-height:.88}
+#f2e .cta-row{margin-top:60px;display:flex;justify-content:space-between;align-items:flex-end;width:1670px}
+
+/* Film 3 */
+#f3a .display{font-size:98px;max-width:1220px}
+#f3a .display .small-line{font-size:72px;color:var(--orange-hi)}
+#f3a .seal{position:absolute;right:90px;top:220px;z-index:12;width:230px;height:230px;border:1px solid rgba(56,165,138,.6);border-radius:50%;display:grid;place-items:center;transform:rotate(-8deg);color:var(--teal-hi);font-family:var(--mono);font-size:13px;letter-spacing:.13em;text-align:center;line-height:1.7;text-transform:uppercase;background:rgba(6,20,15,.35)}
+#f3b .display{font-size:78px;max-width:1100px}
+#f3b .display .em{color:var(--teal-hi)}
+#f3b .pad{width:960px;top:156px}
+#f3b .lede{font-size:29px;max-width:750px}
+.perimeter{position:absolute;left:1030px;top:160px;width:770px;height:740px;z-index:8;border:1px solid rgba(56,165,138,.65);background:rgba(7,22,17,.42);box-shadow:inset 0 0 80px rgba(17,85,69,.12)}
+.perimeter .label{position:absolute;left:18px;top:16px;font-family:var(--mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal-hi)}
+.perimeter .sub{position:absolute;left:18px;bottom:16px;font-family:var(--mono);font-size:11px;letter-spacing:.09em;color:var(--muted);text-transform:uppercase}
+.perimeter .core{position:absolute;left:30px;top:78px;width:430px;border:1px solid rgba(56,165,138,.5);background:rgba(8,24,19,.9);padding:17px 18px;z-index:2}
+.core-tag{font-family:var(--mono);font-size:11px;letter-spacing:.13em;color:var(--teal-hi);text-transform:uppercase;border-bottom:1px solid rgba(56,165,138,.3);padding-bottom:12px;margin-bottom:7px}
+.core-row{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:13px;letter-spacing:.06em;color:var(--paper-dim);padding:8px 0;border-bottom:1px solid rgba(242,237,225,.07);text-transform:uppercase}
+.core-row:last-child{border-bottom:0}
+.core-row span{color:var(--teal-hi);font-size:10px;letter-spacing:.09em}
+.no-route{position:absolute;right:38px;top:440px;z-index:6;border:1px solid var(--orange);color:var(--orange-hi);font-family:var(--mono);font-size:14px;letter-spacing:.16em;padding:12px 16px;text-transform:uppercase;opacity:0;transform:rotate(-4deg);background:rgba(36,14,9,.65)}
+.cloud-node{position:absolute;right:72px;top:260px;z-index:12;width:230px;border:1px dashed rgba(226,90,44,.75);padding:18px;text-align:center;color:var(--orange-hi);font-family:var(--mono);font-size:13px;letter-spacing:.12em;text-transform:uppercase;background:rgba(30,10,7,.48)}
+.cloud-node .glyph{font-family:var(--sans);font-size:46px;line-height:1;margin-bottom:12px}
+.egress-line{position:absolute;left:1240px;top:380px;width:440px;height:2px;background:var(--orange);z-index:7;transform-origin:left center;box-shadow:0 0 14px rgba(226,90,44,.5)}
+.egress-line::after{content:"";position:absolute;right:0;top:-5px;border-left:9px solid var(--orange);border-top:6px solid transparent;border-bottom:6px solid transparent}
+.egress-cut{position:absolute;left:1440px;top:342px;width:4px;height:80px;background:var(--paper);z-index:14;transform:rotate(25deg);box-shadow:0 0 18px rgba(255,255,255,.5);opacity:0}
+.egress-count{position:absolute;left:1120px;bottom:240px;z-index:12;font-family:var(--mono);font-size:180px;line-height:.8;color:var(--teal-hi);letter-spacing:-.08em}
+.egress-count small{display:block;font-size:13px;letter-spacing:.14em;color:var(--muted);margin-top:12px;text-transform:uppercase}
+.egress-tag{position:absolute;left:1120px;top:540px;z-index:12;font-family:var(--mono);font-size:14px;letter-spacing:.13em;color:var(--paper-dim);text-transform:uppercase;line-height:1.8}
+.modules{position:absolute;left:1080px;top:250px;width:670px;display:grid;grid-template-columns:1fr 1fr;gap:16px;z-index:12}
+.module{border:1px solid rgba(56,165,138,.55);background:rgba(8,25,20,.94);padding:20px 18px;position:relative;min-height:110px}
+.module .idx{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--teal-hi)}
+.module .name{font-family:var(--mono);font-size:24px;letter-spacing:.03em;color:var(--paper);margin-top:9px}
+.module .desc{font-family:var(--sans);font-size:13px;color:var(--muted);margin-top:8px}
+.module .lock{position:absolute;right:14px;top:14px;color:var(--teal-hi);font-family:var(--mono);font-size:13px}
+#f3c .pad{width:950px;top:160px}
+#f3c .display{font-size:74px;line-height:1.03}
+#f3c .lede{font-size:27px;max-width:790px}
+#f3c .appliance{position:absolute;right:52px;bottom:52px;width:370px;height:205px;object-fit:cover;opacity:.56;filter:saturate(.7) brightness(.62);z-index:4}
+#f3d .pad{width:760px;top:150px}
+#f3d .display{font-size:66px}
+#f3d .lede{font-size:24px;max-width:650px}
+.packet-term{position:absolute;left:920px;top:170px;width:900px;z-index:12;border:1px solid var(--rule);background:rgba(4,13,10,.95);box-shadow:0 24px 70px rgba(0,0,0,.4)}
+.packet-head{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--rule-soft);font-family:var(--mono);font-size:12px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.packet-body{padding:20px 22px;font-family:var(--mono);font-size:16px;line-height:1.7;color:#a8bcb0;white-space:pre-wrap}
+.packet-body .green{color:var(--teal-hi)}
+.packet-body .dim{color:#6d8378}
+.seal-stamp{position:absolute;right:86px;bottom:92px;z-index:14;border:2px solid var(--teal);color:var(--teal-hi);padding:16px 22px;font-family:var(--mono);font-size:16px;letter-spacing:.16em;text-transform:uppercase;transform:rotate(-5deg);background:rgba(6,20,15,.6)}
+#f3e .display{font-size:128px;max-width:1700px;line-height:.88}
+#f3e .display .teal{color:var(--teal-hi)}
+#f3e .cta-row{margin-top:56px;display:flex;justify-content:space-between;align-items:flex-end;width:1660px}
+.brand-lockup{display:flex;align-items:baseline;gap:18px;margin-top:20px}
+.brand-lockup .mark{font-family:var(--serif);font-size:54px;letter-spacing:-.05em;color:var(--paper)}
+.brand-lockup .sub{font-family:var(--mono);font-size:13px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);line-height:1.7}
+.cta-line{font-family:var(--mono);font-size:17px;letter-spacing:.12em;line-height:1.8;text-transform:uppercase;color:var(--muted);text-align:right}
+.cta-line b{color:var(--paper);font-weight:400}
+.end-card{position:absolute;right:86px;bottom:102px;z-index:20;text-align:right}
+.end-card .n{font-family:var(--mono);font-size:12px;letter-spacing:.13em;color:var(--muted);text-transform:uppercase;border-top:1px solid var(--rule);padding-top:12px;margin-top:12px}
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="topbar">
+    <div class="brand"><span class="brand-mark">X-Ray</span><span class="brand-sep"></span><span class="brand-film" id="film-title">FIELD FILM 01 / THE $50M MAINFRAME TRAP</span></div>
+    <div class="top-right"><span>Codebase X-Ray Assessment</span><span class="timer" id="timer">00:00.00 / 00:30.00</span></div>
+  </div>
+
+  <!-- FILM 1 -->
+  <div class="film" id="film1">
+    <section class="scene on" id="f1a">
+      <img class="plate" data-kb="a" src="../assets/plates/01-empty-noc.jpg" alt="Empty mainframe operations room" />
+      <div class="wash wash-left"></div><div class="wash wash-top"></div>
+      <div class="ghost">TRAP</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> FIELD FILM 01 <span class="muted">/ THE $50M MAINFRAME TRAP</span></div>
+        <div class="display">THE MOST<br />DANGEROUS<br /><span class="em">LINE</span></div>
+        <div class="lede">is the one nobody can explain.</div>
+        <div class="rule orange"></div>
+        <div class="mono-label">A field film for engineering leaders <b>/ 30 seconds</b></div>
+      </div>
+      <div class="timer-ring" id="timer-ring"><div class="timer-inner"><div class="big" id="ring-n">18</div><div class="small">months</div></div></div>
+      <div id="counter">01 / 03</div>
+    </section>
+
+    <section class="scene" id="f1b">
+      <img class="plate" data-kb="b" src="../assets/plates/01-empty-noc.jpg" alt="Empty operations chair and consoles" />
+      <div class="wash wash-left"></div><div class="wash wash-top"></div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> THE RETIREMENT CLIFF <span class="muted">/ NOBODY LEFT TO ASK</span></div>
+        <div class="display">THE PEOPLE<br />WHO KNOW IT<br /><span class="em">ARE RETIRING.</span></div>
+        <div class="lede">The rewrite is already late. The institutional memory is leaving first.</div>
+      </div>
+      <div class="retire-badge">
+        <div class="n">18</div>
+        <div class="l">months<br />to the cliff</div>
+      </div>
+      <div id="counter">01 / 03</div>
+    </section>
+
+    <section class="scene" id="f1c">
+      <img class="plate" data-kb="c" src="../assets/plates/02-tape-cobol.jpg" alt="Mainframe tape reels and COBOL printout" />
+      <div class="wash wash-orange"></div><div class="wash wash-bottom"></div>
+      <div class="ghost">$50M</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> THE MANUAL REWRITE <span class="muted">/ BIG BANG, BIGGER BLIND SPOT</span></div>
+        <div class="amount">$50<span class="cents">,000,000</span></div>
+        <div class="display">ONE CUTOVER.<br /><span class="em">NO PROOF.</span></div>
+        <div class="rule"></div>
+        <div class="mono-label">Manual rewrite <b>/ hidden dependencies / production risk</b></div>
+      </div>
+      <div class="side-note">
+        <div class="big">1,000</div>
+        <div class="small">unknown dependencies<br />in the average estate<br /><span style="color:var(--orange-hi)">— sample scenario</span></div>
+      </div>
+      <div id="counter">01 / 03</div>
+    </section>
+
+    <section class="scene" id="f1d">
+      <img class="plate soft" data-kb="d" src="../assets/plates/04-terminal-keys.jpg" alt="Terminal keyboard in a dark office" />
+      <div class="wash wash-left"></div><div class="wash wash-bottom"></div>
+      <div class="trap-field">
+        <svg viewBox="0 0 1920 1080" preserveAspectRatio="none">
+          <path class="trap-line hot" d="M 1120 130 C 1240 260, 1380 180, 1520 320 S 1700 420, 1840 380" />
+          <path class="trap-line" d="M 1030 870 C 1190 700, 1300 820, 1460 650 S 1690 570, 1860 640" />
+          <path class="trap-line" d="M 1210 90 C 1280 300, 1500 250, 1550 470 S 1700 700, 1870 760" />
+          <path class="trap-line" d="M 990 430 C 1120 430, 1190 360, 1310 400 S 1470 530, 1590 500 S 1750 470, 1850 520" />
+          <path class="trap-line" d="M 1060 620 C 1200 560, 1280 700, 1430 620 S 1610 520, 1770 590" />
+          <path class="trap-line" d="M 1370 100 C 1410 300, 1360 470, 1480 590 S 1660 780, 1770 900" />
+          <circle class="trap-node" cx="1120" cy="130" r="5"/><circle class="trap-node" cx="1520" cy="320" r="7"/><circle class="trap-node" cx="1840" cy="380" r="5"/>
+          <circle class="trap-node" cx="1030" cy="870" r="5"/><circle class="trap-node" cx="1460" cy="650" r="6"/><circle class="trap-node" cx="1550" cy="470" r="5"/>
+          <circle class="trap-node" cx="1590" cy="500" r="5"/><circle class="trap-node" cx="1430" cy="620" r="5"/><circle class="trap-node" cx="1770" cy="900" r="5"/>
+        </svg>
+      </div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> THE TRAP IS NOT THE CODE <span class="muted">/ IT IS THE INVISIBLE BLAST RADIUS</span></div>
+        <div class="display">MOVE CODE<br />YOU CAN'T<br /><span class="em">SEE?</span></div>
+        <div class="lede">Every missing dependency is a production incident with a scheduled date.</div>
+      </div>
+      <div id="counter">01 / 03</div>
+    </section>
+
+    <section class="scene" id="f1e">
+      <div class="ghost">X-RAY</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> LIVE DEPENDENCY X-RAY <span class="muted">/ SNAPSHOT a94d32…</span></div>
+        <div class="display">SEE THE<br /><span class="em">WHOLE</span><br />ESTATE.</div>
+        <div class="lede">Every program, copybook, JCL step, dataset and DB2 table — on one map.</div>
+        <div class="rule"></div>
+        <div class="mono-label">SNAPSHOT <b>a94d32f2…</b><br />LOCAL DEMO ESTATE / NOT A REAL BANK</div>
+        <div class="stat-row" style="gap:28px">
+          <div class="stat"><div class="n" id="f1e-programs">3</div><div class="l">programs</div></div>
+          <div class="stat"><div class="n" id="f1e-nodes">9</div><div class="l">nodes</div></div>
+          <div class="stat"><div class="n" id="f1e-edges">7</div><div class="l">edges</div></div>
+        </div>
+      </div>
+      <div class="graph-wrap">
+        <div class="graph-head"><span><b>Mainframe dependency graph</b> / live snapshot</span><span>X-RAY / GRAPH</span></div>
+        <div class="graph-body">
+          <svg id="graph-edges" viewBox="0 0 1160 640" preserveAspectRatio="none"></svg>
+          <div id="graph-nodes"></div>
+          <div class="graph-stamp">100% / 4-of-4 local parity</div>
+        </div>
+        <div class="graph-foot"><span>PROGRAM · COPYBOOK · JCL · DATASET · DB2</span><span>AMBER = DEAD / UNREACHABLE</span></div>
+      </div>
+      <div id="counter">01 / 03</div>
+    </section>
+
+    <section class="scene" id="f1f">
+      <div class="ghost">PROOF</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> THE FIRST SAFE CUT <span class="muted">/ 90-DAY CODEBASE X-RAY ASSESSMENT</span></div>
+        <div class="display">PROOF<br /><span class="thin">BEFORE</span><br /><span class="em">PRODUCTION.</span></div>
+        <div class="cta-row">
+          <div class="cta-left"><b>X-RAY PROGRAMS OFFICE</b><br />See the estate. Price the risk.<br />Make the first safe cut.</div>
+          <div class="cta-line"><b>90 days</b> / fixed scope<br /><b>One map</b> / whole estate<br /><b>Proof</b> / not a promise</div>
+        </div>
+        <div class="brand-lockup"><div class="mark">X-Ray</div><div class="sub">Proof before production.<br />Sample composite · illustrative scenario</div></div>
+      </div>
+      <div class="end-card"><div class="mono-label" style="font-size:11px">FIELD FILM 01 / 03</div><div class="n">X-RAY / 2026</div></div>
+      <div id="counter">01 / 03</div>
+    </section>
+  </div>
+
+  <!-- FILM 2 -->
+  <div class="film" id="film2">
+    <section class="scene on" id="f2a">
+      <img class="plate" data-kb="a" src="../assets/plates/04-terminal-keys.jpg" alt="Green terminal and mechanical keyboard" />
+      <div class="wash wash-left"></div><div class="wash wash-bottom"></div>
+      <div class="ghost">DELTA</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> FIELD FILM 02 <span class="muted">/ PENNY-FOR-PENNY PROOF</span></div>
+        <div class="display">YOUR AUDITORS<br />DON'T WANT<br /><span class="em">A DEMO.</span></div>
+        <div class="lede">They want a delta.</div>
+        <div class="rule orange"></div>
+        <div class="mono-label">Legacy COBOL <b>→</b> JUnit 5 <b>→</b> Spring Boot</div>
+      </div>
+      <div class="top-corner">10,000-case<br />pilot corpus<br /><span style="color:var(--orange-hi)">target, not a claim</span></div>
+      <div id="counter">02 / 03</div>
+    </section>
+
+    <section class="scene" id="f2b">
+      <img class="plate soft" data-kb="b" src="../assets/plates/03-vault-split.jpg" alt="Split testing lab" />
+      <div class="wash wash-bottom"></div><div class="wash wash-top"></div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="terminal-stage">
+        <div class="tpane">
+          <div class="tpane-head legacy"><span>LEGACY / CBACT04C · JCL</span><span class="lights"><i></i><i></i><i></i></span></div>
+          <div class="term-body"><span class="dim">//ACCTINT  JOB (ACCT),'INT ACCRUAL',CLASS=A</span>
+<span class="dim">//STEP01   EXEC PGM=CBACT04C</span>
+<span class="dim">//ACCTFILE DD DSN=PROD.ACCT.MASTER,DISP=SHR</span>
+
+<span class="amber">PROCEDURE DIVISION.</span>
+    MOVE 0 TO WS-EOF-SWITCH
+    PERFORM UNTIL WS-EOF-SWITCH = 'Y'
+      READ ACCOUNT-FILE
+        AT END SET END-OF-FILE TO TRUE
+        NOT AT END PERFORM 1000-REPORT-ACCOUNT
+      END-READ
+    END-PERFORM
+    CLOSE ACCOUNT-FILE
+    STOP RUN.
+
+1000-REPORT-ACCOUNT.
+    COMPUTE ACCT-CURR-BAL =
+      ACCT-CURR-BAL * 1.05
+    <span class="orange">END-COMPUTE.</span>
+
+<span class="dim">//JOB ACCTINT  ENDED  RC=0000</span>
+<span class="green">//ORACLE    4 / 4 FIELDS IN SCOPE</span></div>
+        </div>
+        <div class="tpane">
+          <div class="tpane-head junit"><span>JUNIT 5 / EQUIVALENCE SUITE</span><span class="lights"><i></i><i></i><i></i></span></div>
+          <div class="term-body"><span class="dim">$ ./mvnw -q test -Dtest=EquivalenceSuite</span>
+<span class="green">[INFO] Scanning for projects...</span>
+<span class="green">[INFO] Running com.acme.modernized.EquivalenceSuite</span>
+
+<div class="test-list">
+  <div class="test-row"><span class="id">C00001</span><span>acct-cur-bal · 1000.00</span><span class="amt">4.31</span><span class="ok">PASS</span></div>
+  <div class="test-row"><span class="id">C00002</span><span>acct-cur-bal · 2000.00</span><span class="amt">8.63</span><span class="ok">PASS</span></div>
+  <div class="test-row"><span class="id">C00003</span><span>acct-cur-bal · 0.00</span><span class="amt">0.00</span><span class="ok">PASS</span></div>
+  <div class="test-row"><span class="id">C00004</span><span>acct-cur-bal · 12345.67</span><span class="amt">53.27</span><span class="ok">PASS</span></div>
+  <div class="test-row hot"><span class="id">C00005</span><span>interest accrual · notice</span><span class="amt">0.00</span><span class="ok">PASS</span></div>
+  <div class="test-row hot"><span class="id">C00006</span><span>rounding · truncate</span><span class="amt">0.00</span><span class="ok">PASS</span></div>
+  <div class="test-row hot"><span class="id">C00007</span><span>decimal sign · COMP-3</span><span class="amt">0.00</span><span class="ok">PASS</span></div>
+  <div class="test-row hot"><span class="id">C00008</span><span>record layout · copybook</span><span class="amt">0.00</span><span class="ok">PASS</span></div>
+</div>
+<span class="dim">[…]</span>
+<span class="green">[INFO] Tests run: <span id="f2b-tests">0</span>, Failures: 0, Errors: 0</span>
+<span class="green">[INFO] BUILD SUCCESS</span></div>
+          <div class="green-wash" id="f2b-wash"></div>
+        </div>
+      </div>
+      <div class="counter-wrap"><div class="n" id="f2b-count">0</div><div class="l">equivalence cases / green</div><div class="target">pilot corpus target · 10,000</div></div>
+      <div class="runner-bar"><i id="f2b-bar"></i></div>
+      <div id="counter">02 / 03</div>
+    </section>
+
+    <section class="scene" id="f2c">
+      <img class="plate soft" data-kb="c" src="../assets/plates/03-vault-split.jpg" alt="Split testing lab background" />
+      <div class="wash wash-bottom"></div><div class="wash wash-left"></div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> THE ORACLE IS THE MAINFRAME <span class="muted">/ THE TARGET MUST MATCH IT</span></div>
+        <div class="display">SAME INPUT.<br /><span class="em">SAME CENT.</span></div>
+        <div class="lede">Field by field. Case by case. No rounding by vibes.</div>
+      </div>
+      <div class="diff-panel">
+        <div class="diff-head"><span>Case C00004 / acct-cur-bal</span><span>JUnit 5 / field-level equivalence</span></div>
+        <div class="diff-grid">
+          <div class="diff-cell"><div class="k">Expected / COBOL</div><div class="v">53.27</div></div>
+          <div class="diff-cell"><div class="k">Actual / Spring Boot</div><div class="v">53.27</div></div>
+          <div class="diff-cell"><div class="k">Delta</div><div class="v green" id="f2c-delta">0.00</div></div>
+        </div>
+        <div class="diff-foot"><span>ROUNDED / TRUNCATE · SCALE 2</span><span>PASS / PENNY-FOR-PENNY</span></div>
+      </div>
+      <div id="counter">02 / 03</div>
+    </section>
+
+    <section class="scene" id="f2d">
+      <div class="ghost">10K</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> THE EVIDENCE PACK <span class="muted">/ NO GREEN DASHBOARD WITHOUT A RECEIPT</span></div>
+        <div class="display">10,000 PASS.<br /><span class="em">ZERO FAIL.</span></div>
+        <div class="lede">Every case emits a JUnit result and a content-hashed evidence pack. Your auditors can replay it.</div>
+        <div class="evidence-grid">
+          <div class="evidence-card"><div class="big">10,000</div><div class="lbl">pilot corpus target · equivalence cases</div><div style="margin-top:18px" class="tag teal"><span class="sq"></span> 0 failures / 0 errors</div></div>
+          <div class="evidence-card"><div class="xml">&lt;<span class="tag">testsuite</span> name=<span class="ok">"EquivalenceSuite"</span>&gt;
+  &lt;<span class="tag">testcase</span> name=<span class="ok">"C00004"</span>&gt;
+    &lt;<span class="tag">system-out</span>&gt;delta=0.00&lt;/<span class="tag">system-out</span>&gt;
+  &lt;/<span class="tag">testcase</span>&gt;
+&lt;/<span class="tag">testsuite</span>&gt;
+
+<span class="ok">EVIDENCE HASH / 8f3c…</span>
+<span class="ok">JUNIT XML / SEALED</span></div></div>
+        </div>
+        <div class="mono-label" style="margin-top:22px">Local snapshot: 4/4 cases · 100% parity · <b>illustrative, not a production benchmark</b></div>
+      </div>
+      <div id="counter">02 / 03</div>
+    </section>
+
+    <section class="scene" id="f2e">
+      <div class="ghost">PROOF</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> THE AUDIT TRAIL, BEFORE PRODUCTION <span class="muted">/ 90-DAY CODEBASE X-RAY ASSESSMENT</span></div>
+        <div class="display">PENNY-<br />FOR-PENNY<br /><span class="em">PROOF.</span></div>
+        <div class="cta-row">
+          <div class="cta-left"><b>X-RAY PROGRAMS OFFICE</b><br />The mainframe is the oracle.<br />The delta is the deliverable.</div>
+          <div class="cta-line"><b>10,000 cases</b> / pilot target<br /><b>0.00</b> / tolerated drift<br /><b>One receipt</b> / every field</div>
+        </div>
+        <div class="brand-lockup"><div class="mark">X-Ray</div><div class="sub">Proof before production.<br />Sample composite · illustrative scenario</div></div>
+      </div>
+      <div id="counter">02 / 03</div>
+    </section>
+  </div>
+
+  <!-- FILM 3 -->
+  <div class="film" id="film3">
+    <section class="scene on" id="f3a">
+      <img class="plate" data-kb="a" src="../assets/plates/05-airgap-door.jpg" alt="Sealed air-gapped server room" />
+      <div class="wash wash-left"></div><div class="wash wash-top"></div>
+      <div class="ghost">AIRGAP</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> FIELD FILM 03 <span class="muted">/ ZERO-EGRESS AIR-GAPPED AI</span></div>
+        <div class="display">YOUR CODE<br />NEVER LEAVES<br /><span class="em">THE BUILDING.</span></div>
+        <div class="lede">Neither does the model.</div>
+        <div class="rule orange"></div>
+        <div class="mono-label">No cloud <b>/ no CDN / no telemetry</b></div>
+      </div>
+      <div class="seal">ZERO<br />EGRESS<br /><span style="font-size:10px;color:var(--muted)">SEALED APPLIANCE</span></div>
+      <div id="counter">03 / 03</div>
+    </section>
+
+    <section class="scene" id="f3b">
+      <div class="ghost">0</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> THE PERIMETER <span class="muted">/ NOTHING CROSSES IT</span></div>
+        <div class="display">NO CLOUD.<br />NO CDN.<br /><span class="em">NO TELEMETRY.</span></div>
+        <div class="lede">No external API keys. No model calls to someone else's data center. No exceptions.</div>
+      </div>
+      <div class="perimeter"><div class="label">BANK PERIMETER / PRIVATE NETWORK</div><div class="sub">X-RAY APPLIANCE · LOCAL ONLY</div>
+        <div class="core"><div class="core-tag">X-RAY / SEALED APPLIANCE</div>
+          <div class="core-row">COBOL parser <span>LOCAL</span></div>
+          <div class="core-row">Dependency graph <span>LOCAL</span></div>
+          <div class="core-row">Equivalence harness <span>LOCAL</span></div>
+          <div class="core-row">Spring codegen <span>LOCAL</span></div>
+        </div>
+        <div class="no-route" id="f3b-noroute">NO ROUTE</div>
+      </div>
+      <div class="egress-line" id="f3b-line"></div>
+      <div class="egress-cut" id="f3b-cut"></div>
+      <div class="cloud-node" id="f3b-cloud"><div class="glyph">☁</div>PUBLIC CLOUD<br /><span style="color:var(--muted);font-size:10px">0 CALLS / 0 BYTES</span></div>
+      <div class="egress-count" id="f3b-egress">0<small>outbound packets</small></div>
+      <div class="egress-tag">OUTBOUND / <span style="color:var(--teal-hi)">BLOCKED AT THE INTERFACE</span><br />MODEL / LOCAL · DATA / LOCAL · PROOF / LOCAL</div>
+      <div id="counter">03 / 03</div>
+    </section>
+
+    <section class="scene" id="f3c">
+      <img class="plate soft" data-kb="c" src="../assets/plates/06-appliance.jpg" alt="Sealed local appliance" />
+      <div class="wash wash-left"></div><div class="wash wash-bottom"></div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> THE ENGINE, INSIDE THE WALL <span class="muted">/ ONE SEALED APPLIANCE</span></div>
+        <div class="display">THE WHOLE<br />ENGINE.<br /><span class="em">INSIDE.</span></div>
+        <div class="lede">Parser. Dependency map. Equivalence harness. Code generation. All local, all content-hashed, all yours.</div>
+        <div class="rule"></div>
+        <div class="mono-label">NO RUNTIME DEPENDENCY ON A THIRD PARTY <b>/ NO PHONE HOME</b></div>
+      </div>
+      <div class="modules">
+        <div class="module"><div class="idx">01 / PARSE</div><div class="name">COBOL</div><div class="desc">IBM Enterprise · batch · fixed format</div><div class="lock">LOCKED</div></div>
+        <div class="module"><div class="idx">02 / MAP</div><div class="name">GRAPH</div><div class="desc">programs · data · JCL · DB2</div><div class="lock">LOCKED</div></div>
+        <div class="module"><div class="idx">03 / PROVE</div><div class="name">HARNESS</div><div class="desc">field-level equivalence · JUnit</div><div class="lock">LOCKED</div></div>
+        <div class="module"><div class="idx">04 / GENERATE</div><div class="name">SPRING</div><div class="desc">deterministic Java services</div><div class="lock">LOCKED</div></div>
+      </div>
+      <div id="counter">03 / 03</div>
+    </section>
+
+    <section class="scene" id="f3d">
+      <div class="ghost">0</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> VERIFIABLE, NOT JUST PROMISED <span class="muted">/ WATCH THE WIRE</span></div>
+        <div class="display">PROVE<br /><span class="em">THE ZERO.</span></div>
+        <div class="lede">Run the packet capture yourself. Zero outbound. Every build hash sealed. Every run reproducible.</div>
+        <div class="tag teal" style="margin-top:22px"><span class="sq"></span> AUDITABLE BY DEFAULT</div>
+      </div>
+      <div class="packet-term">
+        <div class="packet-head"><span>$ tcpdump -i any -n outbound</span><span>LOCAL APPLIANCE / 30s WINDOW</span></div>
+        <div class="packet-body"><span class="dim">listening on any, link-type EN10MB</span>
+<span class="green">0 packets captured</span>
+<span class="green">0 packets received by filter</span>
+<span class="green">0 packets dropped by kernel</span>
+
+<span class="dim">$ xray verify --snapshot a94d32f2</span>
+<span class="green">snapshot ....... sealed</span>
+<span class="green">dependencies ... local</span>
+<span class="green">equivalence ... 100.00%</span>
+<span class="green">egress ........ 0</span>
+
+<span class="dim">$ sha256sum build/appliance.tar.zst</span>
+<span class="green">5a1e8c0f2b7d…  appliance.tar.zst</span>
+<span class="dim">// no internet route configured</span></div>
+      </div>
+      <div class="seal-stamp">SEALED<br />NO EGRESS</div>
+      <div id="counter">03 / 03</div>
+    </section>
+
+    <section class="scene" id="f3e">
+      <div class="ghost">SEALED</div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="pad">
+        <div class="kicker"><span class="dot"></span> THE PRIVATE PATH TO PRODUCTION <span class="muted">/ 90-DAY CODEBASE X-RAY ASSESSMENT</span></div>
+        <div class="display">AIR-GAPPED<br /><span class="teal">BY ARCHITECTURE.</span></div>
+        <div class="lede">Auditable by default. Your code, your model, your evidence — all inside your perimeter.</div>
+        <div class="cta-row">
+          <div class="cta-left"><b>X-RAY PROGRAMS OFFICE</b><br />Zero egress. Zero excuses.<br />Proof before production.</div>
+          <div class="cta-line"><b>0</b> cloud calls<br /><b>0</b> telemetry<br /><b>1</b> sealed appliance</div>
+        </div>
+        <div class="brand-lockup"><div class="mark">X-Ray</div><div class="sub">Proof before production.<br />Sample composite · illustrative scenario</div></div>
+      </div>
+      <div id="counter">03 / 03</div>
+    </section>
+  </div>
+
+  <div id="progress-track"><div id="progress"></div></div>
+  <div id="bottombar"><div><b>X-RAY / FIELD FILMS</b> &nbsp;·&nbsp; SAMPLE COMPOSITE — NOT A REAL INSTITUTION &nbsp;·&nbsp; ILLUSTRATIVE SCENARIO</div><div><span id="tc-bottom">00:00.00</span> &nbsp;·&nbsp; 16:9 / 1920×1080</div></div>
+</div>
+
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const filmNo = q.get('film') || '1';
+  document.querySelectorAll('.film').forEach(el => el.classList.remove('active'));
+  document.getElementById('film' + filmNo).classList.add('active');
+  const titles = {
+    '1': 'FIELD FILM 01 / THE $50M MAINFRAME TRAP',
+    '2': 'FIELD FILM 02 / PENNY-FOR-PENNY PROOF',
+    '3': 'FIELD FILM 03 / ZERO-EGRESS AIR-GAPPED AI'
+  };
+  document.getElementById('film-title').textContent = titles[filmNo];
+  const counter = document.querySelectorAll('#film' + filmNo + ' #counter');
+  counter.forEach(el => el.textContent = '0' + filmNo + ' / 03');
+
+  const scenes = [...document.querySelectorAll('#film' + filmNo + ' .scene')];
+  const clamp = (v, a=0, b=1) => Math.max(a, Math.min(b, v));
+  const easeOut = t => 1 - Math.pow(1 - t, 3);
+  const lerp = (a,b,t) => a + (b-a)*t;
+  const pad = n => String(n).padStart(2,'0');
+  const commas = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const sceneAt = (t) => {
+    const cuts = filmNo === '1' ? [0,3.2,8,14,19,26] : filmNo === '2' ? [0,3,9,16,23] : [0,3,9,16,23];
+    let idx = 0;
+    for (let i=0;i<cuts.length;i++) if (t >= cuts[i]) idx = i;
+    return {idx, start: cuts[idx], end: cuts[idx+1] ?? 30};
+  };
+  const show = (idx) => {
+    scenes.forEach((s,i) => {
+      const on = i === idx;
+      s.classList.toggle('on', on);
+      s.style.opacity = on ? '1' : '0';
+    });
+  };
+
+  // Actual snapshot graph, extracted from the live API and stored beside the build.
+  const nodePos = {
+    'JOB:ACCTINT':[170,120], 'JOB:TRNPOST':[170,500],
+    'CBACT04C':[420,150], 'CBTRN02C':[430,480],
+    'CBACT01C':[660,315], 'TBL:ACCT':[860,480],
+    'DS:ACCOUNT-FILE':[680,575], 'CPY:CVACT01Y':[930,165],
+    'DS:PROD.ACCT.MASTER':[350,575]
+  };
+  const edgeColor = {COPY:'#4f91a8', READ:'#8fa39a', SQL:'#38a58a', EXEC:'#e25a2c', DD:'#6d8378'};
+  let graphReady = false;
+  window.__graphReady = false;
+  function buildGraph(data) {
+    const svg = document.getElementById('graph-edges');
+    const wrap = document.getElementById('graph-nodes');
+    if (!svg || !wrap || graphReady) return;
+    graphReady = true;
+    svg.innerHTML = '';
+    wrap.innerHTML = '';
+    const ns = 'http://www.w3.org/2000/svg';
+    data.edges.forEach((e, i) => {
+      const a = nodePos[e.source], b = nodePos[e.target];
+      if (!a || !b) return;
+      const line = document.createElementNS(ns,'line');
+      line.setAttribute('x1',a[0]); line.setAttribute('y1',a[1]);
+      line.setAttribute('x2',b[0]); line.setAttribute('y2',b[1]);
+      line.setAttribute('stroke', edgeColor[e.kind] || '#8fa39a');
+      line.setAttribute('stroke-width', '1.6');
+      line.setAttribute('opacity','0');
+      line.setAttribute('stroke-dasharray','6 6');
+      line.dataset.edge = i;
+      svg.appendChild(line);
+    });
+    data.nodes.forEach((n, i) => {
+      const p = nodePos[n.id] || [100 + (i*110)%1000, 100 + (i*90)%520];
+      const el = document.createElement('div');
+      el.className = 'gnode ' + n.kind + (n.dead ? ' dead' : '');
+      el.style.left = p[0] + 'px'; el.style.top = p[1] + 'px';
+      el.style.opacity = '0';
+      el.dataset.node = n.id;
+      el.innerHTML = `${n.label}<span class="kind">${n.kind}${n.dead ? ' / dead' : ''}</span>`;
+      wrap.appendChild(el);
+    });
+    window.__graphReady = true;
+  }
+  fetch('../assets/product/xray-graph.json').then(r => r.json()).then(buildGraph).catch(err => { console.warn('graph fallback', err); window.__graphReady = true; });
+
+  function revealGraph(t) {
+    const nodes = [...document.querySelectorAll('#graph-nodes .gnode')];
+    const edges = [...document.querySelectorAll('#graph-edges line')];
+    const p = clamp((t - 19.3) / 3.2);
+    nodes.forEach((n,i) => {
+      const s = clamp((p - i*0.055) / 0.22);
+      n.style.opacity = s;
+      n.style.transform = `translate(-50%,-50%) scale(${0.86 + 0.14*easeOut(s)})`;
+    });
+    edges.forEach((e,i) => {
+      const s = clamp((p - 0.25 - i*0.03) / 0.3);
+      e.setAttribute('opacity', s*0.9);
+      e.setAttribute('stroke-dashoffset', (6 - 4*s).toFixed(2));
+    });
+    const head = document.querySelector('#f1e .graph-stamp');
+    if (head) head.style.opacity = clamp((t-21.5)/0.7);
+  }
+
+  function setPlate(scene, scale, x=0, y=0) {
+    const img = scene.querySelector('.plate');
+    if (img) img.style.transform = `scale(${scale}) translate(${x}px,${y}px)`;
+  }
+
+  window.renderAt = (t) => {
+    t = Math.max(0, Math.min(29.999, t));
+    const {idx} = sceneAt(t);
+    show(idx);
+    document.getElementById('timer').textContent = `00:${t.toFixed(2).padStart(5,'0')} / 00:30.00`;
+    document.getElementById('tc-bottom').textContent = `00:${t.toFixed(2).padStart(5,'0')}`;
+    document.getElementById('progress').style.width = (t/30*100) + '%';
+    const ring = document.getElementById('timer-ring');
+    if (ring) ring.style.setProperty('--p', (t/30*100).toFixed(2));
+    const flashTimes = filmNo === '1' ? [3.2,8,14,19,26] : filmNo === '2' ? [3,9,16,23] : [3,9,16,23];
+    const near = flashTimes.reduce((m,c) => Math.min(m, Math.abs(t-c)), 9);
+    const flash = document.getElementById('flash');
+    if (flash) flash.style.opacity = near < 0.08 ? (1-near/0.08)*0.075 : 0;
+
+    if (filmNo === '1') {
+      const a = document.getElementById('f1a'), b = document.getElementById('f1b'), c = document.getElementById('f1c'), d = document.getElementById('f1d'), e = document.getElementById('f1e'), f = document.getElementById('f1f');
+      if (idx === 0) { setPlate(a, 1.04 + 0.03*(t/3.2)); }
+      if (idx === 1) { setPlate(b, 1.08 + 0.04*((t-3.2)/4.8)); }
+      if (idx === 2) { setPlate(c, 1.05 + 0.04*((t-8)/6)); }
+      if (idx === 3) { setPlate(d, 1.08 + 0.03*((t-14)/5)); }
+      if (idx === 4) { revealGraph(t); }
+      if (idx === 5) { /* CTA */ }
+      const ringN = document.getElementById('ring-n');
+      if (ringN) ringN.textContent = t < 8 ? '18' : '00';
+    }
+    if (filmNo === '2') {
+      const count = document.getElementById('f2b-count');
+      if (count) {
+        const p = clamp((t - 3.0) / 5.2);
+        const n = Math.floor(10000 * easeOut(p));
+        count.textContent = commas(n);
+        document.getElementById('f2b-tests').textContent = commas(n);
+        document.getElementById('f2b-bar').style.width = (p*100).toFixed(1) + '%';
+        const wash = document.getElementById('f2b-wash');
+        if (wash) wash.style.opacity = t > 8.2 ? clamp((t-8.2)/0.7)*0.55 : 0;
+      }
+      const delta = document.getElementById('f2c-delta');
+      if (delta) delta.textContent = t > 9 ? '0.00' : '—';
+    }
+    if (filmNo === '3') {
+      const cut = document.getElementById('f3b-cut');
+      const line = document.getElementById('f3b-line');
+      const cloud = document.getElementById('f3b-cloud');
+      if (cut && t >= 3) {
+        const p = clamp((t-4.6)/0.55);
+        cut.style.opacity = p;
+        if (line) line.style.opacity = 1 - p;
+        if (cloud) cloud.style.opacity = 1 - p*0.72;
+      }
+      const egress = document.getElementById('f3b-egress');
+      if (egress) egress.firstChild.nodeValue = '0';
+      const noRoute = document.getElementById('f3b-noroute');
+      if (noRoute) noRoute.style.opacity = t >= 5.15 ? clamp((t-5.15)/0.35) : 0;
+    }
+  };
+
+  // Wait for fonts before the first still.
+  document.fonts.ready.then(() => { window.renderAt(0); window.__ready = true; });
+})();
+</script>
+</body>
+</html>

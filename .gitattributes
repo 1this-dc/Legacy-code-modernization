@@ -1,0 +1,3 @@
+# The audit validator hashes these fixtures byte-for-byte. Git must not
+# normalise their line endings or the recorded SHA-256 citations stop matching.
+evals/snippets/*.cbl -text

@@ -1,0 +1,1081 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>{{ meta.document_title }} — {{ prospect.name }}</title>
+<style>
+{{ fonts_css|safe }}
+
+@page { size: 11in 8.5in; margin: 0; }
+:root {
+  --paper: #F2EEE3;
+  --paper-2: #E9E3D5;
+  --paper-3: #DFD8C7;
+  --ink: #16201B;
+  --forest: #10251F;
+  --forest-2: #19332A;
+  --muted: #647168;
+  --muted-dark: #A5B2A9;
+  --rule: #C9C1B1;
+  --orange: #D65A2A;
+  --orange-ink: #A8401F;
+  --teal: #14766C;
+  --teal-soft: #DCEAE5;
+  --blue: #123C4A;
+  --gold: #A98B55;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--paper); }
+body {
+  width: 11in;
+  color: var(--ink);
+  font-family: "Plex Sans", Arial, sans-serif;
+  font-size: 9pt;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+.page {
+  width: 11in;
+  height: 8.5in;
+  padding: 0.42in 0.5in 0.38in;
+  position: relative;
+  overflow: hidden;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  break-after: page;
+  page-break-after: always;
+}
+.page:last-child { break-after: auto; page-break-after: auto; }
+.page-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+.mono { font-family: "Plex Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+.serif { font-family: "Plex Serif", Georgia, serif; }
+.label {
+  font-family: "Plex Mono", monospace;
+  font-size: 6.6pt;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.orange { color: var(--orange-ink); }
+.teal { color: var(--teal); }
+.rule { border-top: 0.7px solid var(--rule); }
+
+/* Running head / foot */
+.runhead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 5px;
+  border-bottom: 1.4px solid var(--ink);
+  margin-bottom: 0.13in;
+}
+.runhead .brand {
+  font-family: "Plex Serif", Georgia, serif;
+  font-size: 12.5pt;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.runhead .brand span { color: var(--orange-ink); }
+.runhead .runmeta {
+  font-family: "Plex Mono", monospace;
+  font-size: 6.4pt;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: right;
+  line-height: 1.55;
+}
+.pagefoot {
+  position: absolute;
+  left: 0.5in;
+  right: 0.5in;
+  bottom: 0.23in;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 4px;
+  border-top: 0.7px solid var(--rule);
+  font-family: "Plex Mono", monospace;
+  font-size: 6.2pt;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pagefoot span:nth-child(2) { text-align: center; }
+
+/* Type */
+.kicker {
+  font-family: "Plex Mono", monospace;
+  font-size: 7pt;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--orange-ink);
+  margin-bottom: 0.06in;
+}
+h1.display {
+  font-family: "Plex Serif", Georgia, serif;
+  font-weight: 400;
+  font-size: 39pt;
+  line-height: 0.99;
+  letter-spacing: -0.018em;
+  margin-bottom: 0.09in;
+  max-width: 9.4in;
+}
+h1.display em { font-style: normal; color: var(--orange-ink); }
+.lede {
+  font-size: 10.5pt;
+  line-height: 1.42;
+  color: #3F4B43;
+  max-width: 8.2in;
+}
+.lede b { color: var(--ink); font-weight: 600; }
+.small { font-size: 8pt; line-height: 1.38; color: var(--muted); }
+.tiny { font-size: 6.9pt; line-height: 1.35; color: var(--muted); }
+.serif-quote {
+  font-family: "Plex Serif", Georgia, serif;
+  font-size: 18pt;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.sec-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 3px;
+  border-bottom: 0.7px solid var(--rule);
+  margin-bottom: 0.07in;
+  font-family: "Plex Mono", monospace;
+  font-size: 6.4pt;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sec-label i { font-style: normal; color: var(--orange-ink); }
+
+/* Cover */
+.cover {
+  background: var(--forest);
+  color: var(--paper);
+  padding: 0.48in 0.6in 0.34in;
+  isolation: isolate;
+}
+.cover:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(242,238,227,.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(242,238,227,.045) 1px, transparent 1px);
+  background-size: 0.42in 0.42in;
+  z-index: -1;
+  mask-image: linear-gradient(to right, black 0%, black 55%, transparent 100%);
+}
+.cover-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; position: relative; z-index: 2; }
+.cover-mark { font-family: "Plex Serif", Georgia, serif; font-size: 18pt; font-weight: 600; letter-spacing: 0.05em; color: var(--paper); }
+.cover-mark span { color: var(--orange); }
+.cover-meta {
+  text-align: right;
+  font-family: "Plex Mono", monospace;
+  font-size: 6.6pt;
+  line-height: 1.7;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+.cover-main { position: relative; z-index: 2; margin-top: 0.84in; max-width: 7.05in; }
+.cover-kicker {
+  font-family: "Plex Mono", monospace;
+  font-size: 7pt;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--orange);
+  margin-bottom: 0.12in;
+}
+.cover h1 {
+  font-family: "Plex Serif", Georgia, serif;
+  font-weight: 400;
+  font-size: 54pt;
+  line-height: 0.96;
+  letter-spacing: -0.024em;
+  color: var(--paper);
+  margin-bottom: 0.16in;
+}
+.cover h1 em { font-style: normal; color: var(--orange); }
+.cover-sub {
+  font-size: 12.5pt;
+  line-height: 1.42;
+  color: #D5DBCF;
+  max-width: 5.75in;
+}
+.cover-art {
+  position: absolute;
+  right: 0.15in;
+  top: 1.05in;
+  width: 4.2in;
+  height: 5.95in;
+  z-index: 1;
+  opacity: 0.92;
+}
+.cover-bottom {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: 4.45in 2.55in 2.25in;
+  gap: 0.28in;
+  border-top: 1px solid rgba(242,238,227,.28);
+  padding-top: 0.13in;
+}
+.cover-bottom .label { color: #92A298; display: block; margin-bottom: 3px; }
+.cover-bottom b {
+  display: block;
+  font-family: "Plex Serif", Georgia, serif;
+  font-weight: 600;
+  font-size: 12.5pt;
+  line-height: 1.15;
+  color: var(--paper);
+  margin-bottom: 3px;
+}
+.cover-bottom span:not(.label) { font-size: 7.8pt; line-height: 1.38; color: #C9D2C8; }
+.cover-price { color: var(--orange) !important; }
+.cover-sample {
+  position: absolute;
+  left: 0.6in;
+  bottom: 0.14in;
+  font-family: "Plex Mono", monospace;
+  font-size: 5.9pt;
+  letter-spacing: 0.08em;
+  color: #809188;
+  text-transform: uppercase;
+}
+
+/* Page 2 diagnosis */
+.diag-grid {
+  display: grid;
+  grid-template-columns: 2.85in 3.45in 3.10in;
+  gap: 0.22in;
+  margin-top: 0.13in;
+}
+.est-row {
+  display: grid;
+  grid-template-columns: 0.82in 0.52in 1fr;
+  align-items: baseline;
+  gap: 4px;
+  padding: 4.2px 0;
+  border-bottom: 0.5px solid var(--rule);
+}
+.est-row:first-of-type { border-top: 0.5px solid var(--rule); }
+.est-val { font-family: "Plex Serif", serif; font-size: 21pt; line-height: 1; letter-spacing: -0.02em; padding-right: 4px; }
+.est-unit { font-family: "Plex Mono", monospace; font-size: 6.4pt; letter-spacing: 0.05em; text-transform: uppercase; color: var(--orange-ink); }
+.est-label { font-size: 7.2pt; line-height: 1.25; color: var(--muted); }
+.pressure { margin-top: 0.12in; border-top: 1.3px solid var(--ink); padding-top: 0.06in; }
+.pressure-row { display: grid; grid-template-columns: 0.88in 1fr; gap: 7px; padding: 3px 0; border-bottom: 0.5px solid var(--rule); }
+.pressure-row:last-child { border-bottom: 0; }
+.pressure-row b { font-family: "Plex Mono", monospace; font-weight: 500; font-size: 10pt; color: var(--orange-ink); }
+.pressure-row span { font-size: 7.4pt; line-height: 1.3; color: var(--muted); }
+.failure-item { display: grid; grid-template-columns: 0.26in 1fr; gap: 8px; padding: 0.09in 0; border-top: 0.6px solid var(--rule); }
+.failure-item:first-child { border-top: 0; padding-top: 0; }
+.failure-item .n { font-family: "Plex Mono", monospace; font-size: 8pt; color: var(--orange-ink); padding-top: 2px; }
+.failure-item h3 { font-family: "Plex Serif", serif; font-weight: 600; font-size: 12pt; line-height: 1.08; margin-bottom: 3px; }
+.failure-item p { font-size: 8.1pt; line-height: 1.38; color: #4D5A51; }
+.principle { padding: 0.075in 0; border-top: 0.6px solid var(--rule); }
+.principle:first-child { border-top: 0; padding-top: 0; }
+.principle .pk { font-family: "Plex Mono", monospace; font-size: 6.4pt; letter-spacing: 0.12em; color: var(--teal); margin-bottom: 2px; }
+.principle h3 { font-family: "Plex Serif", serif; font-weight: 600; font-size: 11pt; line-height: 1.12; margin-bottom: 2px; }
+.principle p { font-size: 8pt; line-height: 1.36; color: #4D5A51; }
+.commitments { margin-top: 0.08in; display: flex; flex-direction: column; gap: 3px; }
+.commitment {
+  display: flex; align-items: center; gap: 6px;
+  font-family: "Plex Mono", monospace; font-size: 6.6pt; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--orange-ink);
+}
+.commitment:before { content: ""; width: 12px; height: 2px; background: var(--orange); display: block; }
+.quote-band {
+  margin-top: auto;
+  border-top: 1.5px solid var(--ink);
+  padding-top: 0.04in;
+  display: grid;
+  grid-template-columns: 0.55in 1fr 1.65in;
+  gap: 0.18in;
+  align-items: start;
+}
+.quote-mark { font-family: "Plex Serif", serif; font-size: 36pt; line-height: 0.72; color: var(--orange); }
+.quote-band .serif-quote { font-size: 16pt; line-height: 1.15; }
+.preview-rail {
+  margin-top: 0.16in;
+  border-top: 0.7px solid var(--rule);
+  border-bottom: 0.7px solid var(--rule);
+  padding: 0.06in 0;
+  display: grid;
+  grid-template-columns: 1.35in repeat(4, 1fr);
+  gap: 0.18in;
+  align-items: start;
+}
+.preview-rail .pr-label { font-family: "Plex Mono", monospace; font-size: 6.1pt; line-height: 1.4; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.preview-rail .pr-step b { display: block; font-family: "Plex Serif", serif; font-weight: 600; font-size: 9.2pt; line-height: 1.15; }
+.preview-rail .pr-step span { display: block; font-size: 6.4pt; line-height: 1.3; color: var(--muted); margin-top: 1px; }
+.preview-rail .pr-step i { font-style: normal; font-family: "Plex Mono", monospace; color: var(--orange-ink); font-size: 6.1pt; }
+.quote-meta { text-align: right; font-family: "Plex Mono", monospace; font-size: 6.3pt; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); line-height: 1.5; padding-top: 3px; }
+
+/* Plate */
+.platepage { padding: 0; background: var(--paper); }
+.plate-wrap { width: 11in; height: 8.5in; display: flex; align-items: center; justify-content: center; }
+.plate-wrap svg { width: 11in; height: auto; display: block; }
+
+/* Page 4 sequence */
+.gantt-wrap { margin-top: 0.07in; border-top: 1.3px solid var(--ink); padding-top: 0.04in; }
+.gantt-wrap svg { width: 100%; height: auto; display: block; }
+.wave-table { width: 100%; border-collapse: collapse; margin-top: 0.07in; }
+.wave-table th {
+  font-family: "Plex Mono", monospace; font-size: 6.2pt; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted); text-align: left; padding: 3px 6px 4px 0; border-bottom: 1px solid var(--ink);
+}
+.wave-table td { padding: 4.2px 6px 4.2px 0; border-bottom: 0.5px solid var(--rule); vertical-align: top; font-size: 7.6pt; line-height: 1.32; }
+.wave-table td:first-child { width: 0.42in; font-family: "Plex Mono", monospace; font-size: 8pt; color: var(--orange-ink); }
+.wave-table td:nth-child(2) { width: 1.0in; }
+.wave-table td:nth-child(3) { width: 2.1in; color: #46534A; }
+.wave-table td:nth-child(5) { width: 1.8in; color: var(--teal); }
+.wave-table tr:last-child td { border-bottom: 0; }
+.wave-table .wave-name { font-weight: 600; font-size: 8.2pt; color: var(--ink); }
+.wave-table .wave-month { display: block; font-family: "Plex Mono", monospace; font-size: 6.6pt; color: var(--muted); margin-top: 1px; }
+.bottom-note {
+  margin-top: 0.08in;
+  display: flex; justify-content: space-between; gap: 20px; align-items: flex-start;
+  border-top: 0.8px solid var(--rule); padding-top: 0.06in;
+}
+.bottom-note p { font-size: 7.7pt; line-height: 1.35; color: var(--muted); max-width: 6.9in; }
+.never-tags { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.never-tag {
+  font-family: "Plex Mono", monospace; font-size: 5.9pt; letter-spacing: 0.06em; text-transform: uppercase;
+  border: 0.7px solid var(--orange); color: var(--orange-ink); padding: 2px 4px; white-space: nowrap;
+}
+
+/* Page 5 data */
+.data-top { display: grid; grid-template-columns: 6.45in 3.15in; gap: 0.25in; margin-top: 0.09in; align-items: start; }
+.dataflow-wrap { border-top: 1.3px solid var(--ink); padding-top: 0.04in; }
+.dataflow-wrap svg { width: 100%; height: auto; display: block; }
+.data-caption { margin-top: 3px; font-size: 6.7pt; line-height: 1.35; color: var(--muted); }
+.guarantee { padding: 0.07in 0 0.07in 0.13in; border-left: 2px solid var(--teal); margin-bottom: 0.07in; }
+.guarantee h3 { font-family: "Plex Serif", serif; font-size: 10pt; font-weight: 600; line-height: 1.1; margin-bottom: 2px; }
+.guarantee p { font-size: 7.6pt; line-height: 1.34; color: #4D5A51; }
+.mech-table { width: 100%; border-collapse: collapse; margin-top: 0.04in; }
+.mech-table th {
+  font-family: "Plex Mono", monospace; font-size: 6.1pt; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); text-align: left; padding: 3px 6px 4px 0; border-bottom: 1px solid var(--ink);
+}
+.mech-table td { padding: 3.4px 6px 3.4px 0; border-bottom: 0.5px solid var(--rule); font-size: 7.3pt; line-height: 1.3; vertical-align: top; }
+.mech-table td:first-child { width: 0.85in; font-weight: 600; }
+.mech-table td:nth-child(2) { width: 1.45in; font-family: "Plex Mono", monospace; font-size: 6.8pt; }
+.mech-table td:last-child { width: 2.65in; color: #4D5A51; }
+.cutover-rail { display: flex; margin-top: 0.09in; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.cut-step { flex: 1; padding: 0.06in 0.06in 0.05in 0; border-right: 0.5px solid var(--rule); }
+.cut-step:last-child { border-right: 0; }
+.cut-step .cn { font-family: "Plex Mono", monospace; font-size: 6pt; color: var(--orange-ink); }
+.cut-step b { display: block; font-family: "Plex Serif", serif; font-weight: 600; font-size: 9.5pt; margin-top: 1px; }
+.cut-step span { display: block; font-size: 6.5pt; color: var(--muted); line-height: 1.3; margin-top: 1px; }
+
+/* Page 4 fixed band */
+.fixed-band {
+  margin-top: auto;
+  border-top: 1.3px solid var(--ink);
+  border-bottom: 0.7px solid var(--rule);
+  padding: 0.07in 0;
+  display: grid;
+  grid-template-columns: 1.25in 1fr 1.3fr 1.65fr;
+  gap: 0.18in;
+  align-items: start;
+}
+.fixed-band .fb-label { font-family: "Plex Mono", monospace; font-size: 6.2pt; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.fixed-band b { display: block; font-family: "Plex Serif", serif; font-weight: 600; font-size: 9.5pt; line-height: 1.15; }
+.fixed-band span { display: block; font-size: 6.8pt; line-height: 1.3; color: var(--muted); margin-top: 1px; }
+
+/* Page 5 evidence band */
+.evidence-band {
+  margin-top: auto;
+  border-top: 1.3px solid var(--ink);
+  border-bottom: 0.7px solid var(--rule);
+  padding: 0.07in 0;
+  display: grid;
+  grid-template-columns: 1.45in 1fr;
+  gap: 0.15in;
+  align-items: start;
+}
+.evidence-band .eb-label { font-family: "Plex Mono", monospace; font-size: 6.2pt; line-height: 1.4; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.evidence-items { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.1in; }
+.evidence-item { display: flex; gap: 4px; font-size: 6.7pt; line-height: 1.3; color: #46534A; }
+.evidence-item:before { content: "+"; color: var(--orange-ink); font-family: "Plex Mono", monospace; font-size: 8pt; line-height: 1.15; }
+
+/* Page 7 credit mechanics and no-surprises */
+.credit-note { margin-top: 0.12in; }
+.credit-row { display: grid; grid-template-columns: 0.85in 1fr; gap: 7px; padding: 3.2px 0; border-bottom: 0.5px solid var(--rule); font-size: 7.3pt; line-height: 1.3; }
+.credit-row b { font-family: "Plex Mono", monospace; font-size: 6.3pt; color: var(--orange-ink); text-transform: uppercase; }
+.no-surprises {
+  margin-top: 0.09in;
+  border-top: 1.3px solid var(--ink);
+  border-bottom: 0.7px solid var(--rule);
+  padding: 0.07in 0;
+  display: grid;
+  grid-template-columns: 1.2in repeat(3, 1fr);
+  gap: 0.2in;
+  align-items: start;
+}
+.no-surprises .ns-label { font-family: "Plex Mono", monospace; font-size: 6.2pt; line-height: 1.4; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.ns-item b { display: block; font-family: "Plex Serif", serif; font-weight: 600; font-size: 9pt; line-height: 1.15; }
+.ns-item span { display: block; font-size: 6.6pt; line-height: 1.3; color: var(--muted); margin-top: 1px; }
+
+/* Page 8 decision quote */
+.decision-quote {
+  margin-top: 0.2in;
+  padding: 0.07in 0 0.07in 0.17in;
+  border-left: 2px solid var(--orange);
+  max-width: 8.6in;
+}
+.decision-quote .dq { font-family: "Plex Serif", serif; font-size: 18pt; line-height: 1.18; letter-spacing: -0.01em; }
+.decision-quote .dq em { font-style: normal; color: var(--orange-ink); }
+.decision-quote .dl { font-family: "Plex Mono", monospace; font-size: 6.1pt; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+
+/* Page 7 after rail */
+.after-rail {
+  margin-top: 0.09in;
+  border-top: 1.3px solid var(--ink);
+  border-bottom: 0.7px solid var(--rule);
+  padding: 0.07in 0;
+  display: grid;
+  grid-template-columns: 1.1in repeat(4, 1fr);
+  gap: 0.2in;
+  align-items: start;
+}
+.after-rail .ar-label { font-family: "Plex Mono", monospace; font-size: 6.2pt; line-height: 1.4; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.after-step .ad { display: block; font-family: "Plex Mono", monospace; font-size: 6.3pt; color: var(--orange-ink); text-transform: uppercase; }
+.after-step b { display: block; font-family: "Plex Serif", serif; font-weight: 600; font-size: 9pt; line-height: 1.15; margin-top: 1px; }
+.after-step span { display: block; font-size: 6.6pt; line-height: 1.3; color: var(--muted); margin-top: 1px; }
+
+/* Page 8 approval */
+.approval-box {
+  display: grid;
+  grid-template-columns: 1.45in 1fr 2.05in;
+  gap: 0.2in;
+  align-items: center;
+  border: 1.2px solid var(--ink);
+  padding: 0.09in 0.13in;
+  margin-top: 0.12in;
+}
+.approval-box .ap-label { font-family: "Plex Mono", monospace; font-size: 6.2pt; letter-spacing: 0.1em; text-transform: uppercase; color: var(--orange-ink); }
+.approval-box p { font-size: 7.8pt; line-height: 1.35; color: #46534A; }
+.approval-box .ap-amount { text-align: right; border-left: 0.7px solid var(--rule); padding-left: 0.16in; }
+.approval-box .ap-amount b { display: block; font-family: "Plex Serif", serif; font-size: 17pt; font-weight: 400; line-height: 1; }
+.approval-box .ap-amount span { display: block; font-family: "Plex Mono", monospace; font-size: 6.2pt; color: var(--muted); margin-top: 2px; }
+
+/* Page 6 pilot */
+.pilot-band {
+  background: var(--forest); color: var(--paper);
+  display: grid; grid-template-columns: 1fr 3.3in; gap: 0.3in;
+  padding: 0.16in 0.19in; margin-top: 0.08in;
+}
+.pilot-band .label { color: #91A297; }
+.pilot-band h2 { font-family: "Plex Serif", serif; font-weight: 400; font-size: 24pt; line-height: 1.0; margin: 2px 0 4px; }
+.pilot-band p { font-size: 8pt; color: #C9D2C8; line-height: 1.35; max-width: 5.3in; }
+.pilot-price { text-align: right; border-left: 1px solid rgba(242,238,227,.24); padding-left: 0.22in; }
+.pilot-price .big { font-family: "Plex Serif", serif; font-size: 31pt; line-height: 0.95; color: var(--orange); }
+.pilot-price .credit { font-family: "Plex Mono", monospace; font-size: 7.2pt; letter-spacing: 0.05em; color: var(--paper); line-height: 1.45; margin-top: 4px; }
+.pilot-main { display: grid; grid-template-columns: 6.25in 3.3in; gap: 0.3in; margin-top: 0.11in; }
+.phase { display: grid; grid-template-columns: 0.9in 1fr; gap: 8px; padding: 4.1px 0; border-top: 0.5px solid var(--rule); }
+.phase:first-child { border-top: 0; padding-top: 0; }
+.phase .days { font-family: "Plex Mono", monospace; font-size: 6.3pt; color: var(--orange-ink); padding-top: 2px; }
+.phase h4 { font-size: 8.6pt; font-weight: 600; margin-bottom: 1px; }
+.phase p { font-size: 7.2pt; line-height: 1.32; color: #4D5A51; }
+.deliverables { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.2in; margin-top: 0.03in; }
+.deliverable { display: grid; grid-template-columns: 0.2in 1fr; gap: 3px; padding: 3.7px 0; border-top: 0.5px solid var(--rule); }
+.deliverable .dn { font-family: "Plex Mono", monospace; font-size: 6.2pt; color: var(--orange-ink); padding-top: 1px; }
+.deliverable h4 { font-size: 7.9pt; font-weight: 600; line-height: 1.15; }
+.deliverable p { font-size: 6.9pt; line-height: 1.3; color: var(--muted); }
+.need-box { background: var(--paper-2); border-top: 2px solid var(--ink); padding: 0.12in 0.14in; }
+.need-box h4 { font-family: "Plex Mono", monospace; font-size: 6.3pt; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.need-item { display: flex; gap: 6px; padding: 2.7px 0; border-bottom: 0.5px solid var(--rule); font-size: 7.4pt; line-height: 1.3; }
+.need-item:before { content: "+"; color: var(--orange-ink); font-family: "Plex Mono", monospace; font-size: 8pt; line-height: 1.2; }
+.not-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 0.08in; }
+.not-tag { font-family: "Plex Mono", monospace; font-size: 5.9pt; letter-spacing: 0.04em; text-transform: uppercase; border: 0.7px solid var(--rule); padding: 2px 4px; color: var(--muted); }
+.pilot-note { margin-top: 0.09in; padding-top: 0.06in; border-top: 1px solid var(--ink); font-size: 7.5pt; line-height: 1.35; color: var(--muted); }
+
+/* Page 7 commercial */
+.equation {
+  display: grid; grid-template-columns: 1fr 0.75in 1fr 0.75in 1fr;
+  align-items: center; gap: 0.05in;
+  margin-top: 0.1in; padding: 0.13in 0.16in;
+  background: var(--forest); color: var(--paper);
+}
+.eq-label { display: block; font-family: "Plex Mono", monospace; font-size: 6.2pt; letter-spacing: 0.1em; text-transform: uppercase; color: #91A297; margin-bottom: 3px; }
+.eq-value { font-family: "Plex Serif", serif; font-size: 29pt; line-height: 1; letter-spacing: -0.02em; }
+.eq-value.credit { color: var(--orange); }
+.eq-value.net { color: #9DD3C7; }
+.eq-op { font-family: "Plex Serif", serif; font-size: 26pt; color: var(--orange); text-align: center; }
+.eq-sub { display: block; font-size: 6.6pt; color: #B9C6BB; margin-top: 3px; line-height: 1.3; }
+.commercial-grid { display: grid; grid-template-columns: 5.55in 4.05in; gap: 0.32in; margin-top: 0.1in; }
+.includes-list { border-top: 0.6px solid var(--rule); }
+.include { display: flex; gap: 7px; padding: 4.5px 0; border-bottom: 0.5px solid var(--rule); font-size: 8.1pt; line-height: 1.3; }
+.include:before { content: ""; width: 5px; height: 5px; background: var(--orange); margin-top: 4px; flex: 0 0 5px; }
+.risk-item { display: flex; gap: 7px; padding: 3.4px 0; border-bottom: 0.5px solid var(--rule); font-size: 7.7pt; line-height: 1.32; }
+.risk-item:before { content: "—"; color: var(--teal); font-family: "Plex Mono", monospace; }
+.after-item { display: grid; grid-template-columns: 0.7in 1fr; gap: 7px; padding: 3.2px 0; border-bottom: 0.5px solid var(--rule); font-size: 7.5pt; line-height: 1.3; }
+.after-item .ad { font-family: "Plex Mono", monospace; font-size: 6.3pt; color: var(--orange-ink); }
+.math-strip {
+  margin-top: 0.09in; border-top: 1.3px solid var(--ink); border-bottom: 1.3px solid var(--ink);
+  padding: 0.07in 0; display: flex; align-items: baseline; justify-content: space-between; gap: 20px;
+}
+.math-strip .mfig { font-family: "Plex Mono", monospace; font-size: 8pt; color: var(--orange-ink); white-space: nowrap; }
+.math-strip .mcopy { font-size: 8pt; color: #3F4B43; text-align: right; }
+.terms { margin-top: 0.06in; font-size: 6.3pt; line-height: 1.36; color: var(--muted); }
+
+/* Page 8 decision */
+.decision-grid { display: grid; grid-template-columns: 6.3in 3.35in; gap: 0.32in; margin-top: 0.12in; }
+.ask { display: grid; grid-template-columns: 0.34in 1fr; gap: 9px; padding: 0.095in 0; border-top: 0.6px solid var(--rule); }
+.ask:first-child { border-top: 0; padding-top: 0; }
+.ask .an { font-family: "Plex Mono", monospace; font-size: 8pt; color: var(--orange-ink); padding-top: 2px; }
+.ask h3 { font-family: "Plex Serif", serif; font-size: 13.5pt; font-weight: 600; line-height: 1.08; margin-bottom: 2px; }
+.ask p { font-size: 8pt; line-height: 1.35; color: #4D5A51; }
+.timeline-box { border-left: 1.3px solid var(--ink); padding-left: 0.17in; }
+.timeline-item { position: relative; padding: 0 0 0.12in 0; }
+.timeline-item:before { content: ""; position: absolute; left: -0.2in; top: 3px; width: 7px; height: 7px; background: var(--orange); border-radius: 50%; }
+.timeline-item b { display: block; font-family: "Plex Mono", monospace; font-size: 6.7pt; color: var(--orange-ink); letter-spacing: 0.04em; text-transform: uppercase; }
+.timeline-item span { display: block; font-size: 8pt; line-height: 1.35; color: #4D5A51; margin-top: 1px; }
+.success { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.2in; border-top: 1.3px solid var(--ink); border-bottom: 1.3px solid var(--ink); padding: 0.1in 0; margin-top: 0.14in; }
+.success-item { display: grid; grid-template-columns: 0.14in 1fr; gap: 6px; }
+.check { width: 8px; height: 8px; border: 1px solid var(--teal); position: relative; margin-top: 2px; }
+.check:after { content: ""; position: absolute; left: 1px; top: 1px; width: 4px; height: 4px; background: var(--teal); }
+.success-item p { font-size: 7.2pt; line-height: 1.3; color: #4D5A51; }
+.signoff { display: flex; justify-content: space-between; align-items: flex-end; gap: 0.3in; margin-top: auto; padding-top: 0.12in; }
+.signature { width: 2.55in; border-top: 0.7px solid var(--ink); padding-top: 3px; font-family: "Plex Mono", monospace; font-size: 5.9pt; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.closing { text-align: right; }
+.closing .closing-mark { font-family: "Plex Serif", serif; font-size: 25pt; font-weight: 400; letter-spacing: 0.01em; line-height: 1; }
+.closing .closing-mark span { color: var(--orange-ink); }
+.closing p { font-family: "Plex Mono", monospace; font-size: 6pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-top: 3px; }
+.disclaimer { margin-top: 0.08in; padding-top: 0.05in; border-top: 0.5px solid var(--rule); font-size: 5.9pt; line-height: 1.35; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- 01 · COVER -->
+<section class="page cover" data-page="01">
+  <div class="cover-top">
+    <div class="cover-mark">X<span>—</span>RAY</div>
+    <div class="cover-meta">
+      {{ meta.document_title }}<br />
+      {{ meta.document_number }} · REV {{ meta.version }}<br />
+      {{ meta.date }}
+    </div>
+  </div>
+
+  <svg class="cover-art" viewBox="0 0 420 620" aria-hidden="true">
+    <g fill="none" stroke="rgba(242,238,227,.18)" stroke-width="0.9">
+      <circle cx="228" cy="300" r="48" />
+      <circle cx="228" cy="300" r="82" />
+      <circle cx="228" cy="300" r="116" />
+      <circle cx="228" cy="300" r="150" />
+      <circle cx="228" cy="300" r="184" />
+      <circle cx="228" cy="300" r="218" />
+    </g>
+    <g fill="none" stroke="#D65A2A" stroke-width="1.3">
+      <circle cx="228" cy="300" r="65" stroke-dasharray="3 11" opacity=".65" />
+      <circle cx="228" cy="300" r="101" stroke-dasharray="3 9" opacity=".55" />
+      <circle cx="228" cy="300" r="137" stroke-dasharray="3 8" opacity=".45" />
+    </g>
+    <path d="M 228 590 C 160 540 300 470 228 405 C 162 344 300 270 228 205 C 182 163 194 105 228 62" fill="none" stroke="#D65A2A" stroke-width="1.6" opacity=".9" />
+    <g fill="#D65A2A">
+      <circle cx="228" cy="405" r="4" />
+      <circle cx="228" cy="300" r="4" />
+      <circle cx="228" cy="205" r="4" />
+    </g>
+    <circle cx="228" cy="300" r="34" fill="#123C4A" stroke="#7FA5AE" stroke-width="0.9" />
+    <text x="228" y="296" text-anchor="middle" font-family="Plex Serif, serif" font-size="14" fill="#F2EEE3">DB2</text>
+    <text x="228" y="310" text-anchor="middle" font-family="Plex Mono, monospace" font-size="5.5" letter-spacing="1" fill="#7FA5AE">SYSTEM OF RECORD</text>
+    <g font-family="Plex Mono, monospace" font-size="5.5" fill="#A5B2A9" letter-spacing="0.8">
+      <text x="346" y="188">01</text>
+      <text x="368" y="284">02</text>
+      <text x="352" y="382">03</text>
+      <text x="306" y="476">04</text>
+    </g>
+    <g stroke="rgba(242,238,227,.24)" stroke-width="0.6">
+      <line x1="228" y1="30" x2="228" y2="54" />
+      <line x1="228" y1="546" x2="228" y2="570" />
+      <line x1="30" y1="300" x2="54" y2="300" />
+      <line x1="402" y1="300" x2="426" y2="300" />
+    </g>
+  </svg>
+
+  <div class="cover-main">
+    <div class="cover-kicker">Executive Migration Blueprint / Prepared for {{ prospect.name }}</div>
+    <h1>The end of the<br /><em>switch-off day.</em></h1>
+    <p class="cover-sub">A zero-downtime path from z/OS COBOL to Spring Boot — one module at a time, with DB2 still holding the ledger.</p>
+  </div>
+
+  <div class="cover-bottom">
+    <div>
+      <span class="label">The engagement</span>
+      <b>90-day Codebase X-Ray Assessment</b>
+      <span>$150,000 fixed fee · 100% credited toward the annual enterprise license.</span>
+    </div>
+    <div>
+      <span class="label">Prepared by</span>
+      <b>{{ meta.prepared_by }}</b>
+      <span>{{ prospect.descriptor }}<br />{{ prospect.headquarters }}</span>
+    </div>
+    <div>
+      <span class="label">The license</span>
+      <b class="cover-price">$1.5M / year</b>
+      <span>Enterprise platform, up to 3,000 MIPS.<br />Terms valid through Dec 31, 2026.</span>
+    </div>
+  </div>
+  <div class="cover-sample">{{ meta.sample_note }}</div>
+</section>
+
+<!-- 02 · DIAGNOSIS -->
+<section class="page" data-page="02">
+  <header class="runhead">
+    <div class="brand">X<span>—</span>RAY / Executive Migration Blueprint</div>
+    <div class="runmeta">{{ prospect.name }}<br />{{ meta.classification }}</div>
+  </header>
+  <main class="page-body">
+    <div class="kicker">01 / Diagnosis</div>
+    <h1 class="display">{{ thesis.headline }}</h1>
+    <p class="lede">{{ thesis.lede }}</p>
+
+    <div class="diag-grid">
+      <section>
+        <div class="sec-label"><i>01</i> The estate at a glance</div>
+        {% for item in prospect.estate %}
+        <div class="est-row">
+          <span class="est-val">{{ item.value }}</span>
+          <span class="est-unit">{{ item.unit }}</span>
+          <span class="est-label">{{ item.label }}</span>
+        </div>
+        {% endfor %}
+        <div class="pressure">
+          {% for item in prospect.pressure %}
+          <div class="pressure-row">
+            <b>{{ item.value }}</b>
+            <span>{{ item.label }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-label"><i>02</i> Why the big-bang fails</div>
+        {% for item in thesis.failure_modes %}
+        <div class="failure-item">
+          <div class="n">0{{ loop.index }}</div>
+          <div>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.body }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </section>
+
+      <section>
+        <div class="sec-label"><i>03</i> The strangler thesis</div>
+        {% for item in thesis.principles %}
+        <div class="principle">
+          <div class="pk">PRINCIPLE 0{{ loop.index }}</div>
+          <h3>{{ item.title }}</h3>
+          <p>{{ item.body }}</p>
+        </div>
+        {% endfor %}
+        <div class="commitments">
+          {% for item in thesis.commitments %}
+          <div class="commitment">{{ item }}</div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <div class="preview-rail">
+      <div class="pr-label">The path / one decision at a time</div>
+      <div class="pr-step"><b>Assess</b><span>90-day Codebase X-Ray <i>· M0–M3</i></span></div>
+      <div class="pr-step"><b>Prove</b><span>Statements and notices <i>· M4–M6</i></span></div>
+      <div class="pr-step"><b>Scale</b><span>Cards, payments, lending <i>· M7–M18</i></span></div>
+      <div class="pr-step"><b>Retire</b><span>Only after proof <i>· continuous</i></span></div>
+    </div>
+
+    <div class="quote-band">
+      <div class="quote-mark">“</div>
+      <div class="serif-quote">The question is not whether {{ prospect.short_name }} can replace the core. It is whether it can change it <em class="orange">without stopping.</em></div>
+      <div class="quote-meta">{{ thesis.footnote }}<br />{{ meta.document_number }}</div>
+    </div>
+  </main>
+  <footer class="pagefoot">
+    <span>X-Ray Programs Office / {{ meta.document_number }}</span>
+    <span>{{ meta.footer_note }}</span>
+    <span>Page 02 / 08</span>
+  </footer>
+</section>
+
+<!-- 03 · ARCHITECTURE PLATE -->
+<section class="page platepage" data-page="03">
+  <div class="plate-wrap">{{ architecture_svg|safe }}</div>
+</section>
+
+<!-- 04 · SEQUENCE -->
+<section class="page" data-page="04">
+  <header class="runhead">
+    <div class="brand">X<span>—</span>RAY / Executive Migration Blueprint</div>
+    <div class="runmeta">{{ prospect.name }}<br />{{ meta.classification }}</div>
+  </header>
+  <main class="page-body">
+    <div class="kicker">03 / Sequence</div>
+    <h1 class="display">{{ sequence.headline }}</h1>
+    <p class="lede">{{ sequence.lede }}</p>
+
+    <div class="gantt-wrap">{{ gantt_svg|safe }}</div>
+
+    <table class="wave-table">
+      <thead>
+        <tr>
+          <th>Wave</th><th>Window</th><th>First modules</th><th>Why this order</th><th>Exit gate</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for wave in sequence.waves if wave.id != '00' %}
+        <tr>
+          <td>{{ wave.id }}</td>
+          <td><span class="wave-name">{{ wave.label }}</span><span class="wave-month">{{ wave.months }}</span></td>
+          <td>{{ wave.modules }}</td>
+          <td>{{ wave.why }}</td>
+          <td>{{ wave.gate }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="bottom-note">
+      <p>{{ sequence.note }}</p>
+      <div class="never-tags">
+        {% for item in sequence.never %}<span class="never-tag">{{ item }}</span>{% endfor %}
+      </div>
+    </div>
+
+    <div class="fixed-band">
+      <div class="fb-label">What does not move</div>
+      <div><b>DB2</b><span>System of record. {{ architecture.db2.meta }}.</span></div>
+      <div><b>CICS</b><span>24×7. In-flight transactions complete.</span></div>
+      <div><b>The route back</b><span>Every wave has a warm old path and a signed proof.</span></div>
+    </div>
+  </main>
+  <footer class="pagefoot">
+    <span>X-Ray Programs Office / {{ meta.document_number }}</span>
+    <span>{{ meta.footer_note }}</span>
+    <span>Page 04 / 08</span>
+  </footer>
+</section>
+
+<!-- 05 · DATA CONTINUITY -->
+<section class="page" data-page="05">
+  <header class="runhead">
+    <div class="brand">X<span>—</span>RAY / Executive Migration Blueprint</div>
+    <div class="runmeta">{{ prospect.name }}<br />{{ meta.classification }}</div>
+  </header>
+  <main class="page-body">
+    <div class="kicker">04 / Data continuity</div>
+    <h1 class="display">{{ data.headline }}</h1>
+    <p class="lede">{{ data.lede }}</p>
+
+    <div class="data-top">
+      <div>
+        <div class="dataflow-wrap">{{ dataflow_svg|safe }}</div>
+        <p class="data-caption">The ledger remains authoritative. The cloud receives an ordered view; every monetary change returns through a proof gate.</p>
+      </div>
+      <div>
+        {% for item in data.guarantees %}
+        <div class="guarantee">
+          <h3>{{ item.title }}</h3>
+          <p>{{ item.body }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <table class="mech-table">
+      <thead>
+        <tr><th>Mechanism</th><th>Direction</th><th>Guarantee</th><th>Failure containment</th></tr>
+      </thead>
+      <tbody>
+        {% for row in data.mechanisms %}
+        <tr>
+          <td>{{ row.path }}</td>
+          <td>{{ row.direction }}</td>
+          <td>{{ row.guarantee }}</td>
+          <td>{{ row.failure }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="cutover-rail">
+      {% for step in data.cutover %}
+      <div class="cut-step">
+        <span class="cn">0{{ loop.index }}</span>
+        <b>{{ step }}</b>
+        <span>{% if loop.index == 1 %}seconds, not hours{% elif loop.index == 2 %}by feature flag{% elif loop.index == 3 %}counts + sums{% elif loop.index == 4 %}old path warm{% else %}30 days clean{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="tiny" style="margin-top:0.05in">{{ data.footnote }}</p>
+
+    <div class="evidence-band">
+      <div class="eb-label">Every wave ships with an evidence pack</div>
+      <div class="evidence-items">
+        <div class="evidence-item">Source-to-target row count</div>
+        <div class="evidence-item">Monetary sum by account</div>
+        <div class="evidence-item">Exception queue at zero</div>
+        <div class="evidence-item">Dual-run output hash</div>
+        <div class="evidence-item">DBA and audit sign-off</div>
+      </div>
+    </div>
+  </main>
+  <footer class="pagefoot">
+    <span>X-Ray Programs Office / {{ meta.document_number }}</span>
+    <span>{{ meta.footer_note }}</span>
+    <span>Page 05 / 08</span>
+  </footer>
+</section>
+
+<!-- 06 · PILOT -->
+<section class="page" data-page="06">
+  <header class="runhead">
+    <div class="brand">X<span>—</span>RAY / Executive Migration Blueprint</div>
+    <div class="runmeta">{{ prospect.name }}<br />{{ meta.classification }}</div>
+  </header>
+  <main class="page-body">
+    <div class="kicker">05 / Paid pilot</div>
+    <h1 class="display">{{ pilot.headline }}</h1>
+    <p class="lede">A fixed-scope assessment that replaces assumptions with a measured estate map, two deployable wave designs and a fund/no-fund number.</p>
+
+    <div class="pilot-band">
+      <div>
+        <span class="label">The engagement</span>
+        <h2>{{ pilot.name }}</h2>
+        <p>{{ pilot.duration }} · read-only access · no production changes. The pilot is designed to end in a board-ready answer, not another discovery deck.</p>
+      </div>
+      <div class="pilot-price">
+        <span class="label">Fixed fee</span>
+        <div class="big">{{ pilot.price }}</div>
+        <div class="credit">{{ pilot.credit }}</div>
+      </div>
+    </div>
+
+    <div class="pilot-main">
+      <div>
+        <div class="sec-label"><i>01</i> The 90-day path</div>
+        {% for item in pilot.phases %}
+        <div class="phase">
+          <div class="days">{{ item.days }}</div>
+          <div>
+            <h4>{{ item.title }}</h4>
+            <p>{{ item.body }}</p>
+          </div>
+        </div>
+        {% endfor %}
+
+        <div class="sec-label" style="margin-top:0.09in"><i>02</i> What you keep</div>
+        <div class="deliverables">
+          {% for item in pilot.deliverables %}
+          <div class="deliverable">
+            <span class="dn">0{{ loop.index }}</span>
+            <div>
+              <h4>{{ item.title }}</h4>
+              <p>{{ item.body }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <aside>
+        <div class="need-box">
+          <h4>What we need from {{ prospect.short_name }}</h4>
+          {% for item in pilot.need %}
+          <div class="need-item">{{ item }}</div>
+          {% endfor %}
+          <h4 style="margin-top:0.12in">What this is not</h4>
+          <div class="not-list">
+            {% for item in pilot.not %}<span class="not-tag">{{ item }}</span>{% endfor %}
+          </div>
+        </div>
+        <p class="pilot-note">{{ pilot.note }}</p>
+      </aside>
+    </div>
+
+  </main>
+  <footer class="pagefoot">
+    <span>X-Ray Programs Office / {{ meta.document_number }}</span>
+    <span>{{ meta.footer_note }}</span>
+    <span>Page 06 / 08</span>
+  </footer>
+</section>
+
+<!-- 07 · COMMERCIAL PATH -->
+<section class="page" data-page="07">
+  <header class="runhead">
+    <div class="brand">X<span>—</span>RAY / Executive Migration Blueprint</div>
+    <div class="runmeta">{{ prospect.name }}<br />{{ meta.classification }}</div>
+  </header>
+  <main class="page-body">
+    <div class="kicker">06 / Commercial path</div>
+    <h1 class="display">{{ commercial.headline }}</h1>
+    <p class="lede">{{ commercial.lede }}</p>
+
+    <div class="equation">
+      <div>
+        <span class="eq-label">Annual license</span>
+        <div class="eq-value">{{ commercial.license }}</div>
+        <span class="eq-sub">{{ commercial.license_note }}</span>
+      </div>
+      <div class="eq-op">−</div>
+      <div>
+        <span class="eq-label">Pilot credit</span>
+        <div class="eq-value credit">{{ commercial.credit }}</div>
+        <span class="eq-sub">100% of the fixed pilot fee</span>
+      </div>
+      <div class="eq-op">=</div>
+      <div>
+        <span class="eq-label">Year-one cash</span>
+        <div class="eq-value net">{{ commercial.year_one }}</div>
+        <span class="eq-sub">before implementation services</span>
+      </div>
+    </div>
+
+    <div class="commercial-grid">
+      <section>
+        <div class="sec-label"><i>01</i> What the enterprise license includes</div>
+        <div class="includes-list">
+          {% for item in commercial.includes %}
+          <div class="include">{{ item }}</div>
+          {% endfor %}
+        </div>
+        <div class="math-strip">
+          <div class="mfig">5% × $260M = $13M / year</div>
+          <div class="mcopy">{{ commercial.math }}</div>
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-label"><i>02</i> Why this is a low-risk decision</div>
+        {% for item in commercial.risk %}
+        <div class="risk-item">{{ item }}</div>
+        {% endfor %}
+        <div class="credit-note">
+          <div class="sec-label"><i>03</i> How the credit works</div>
+          <div class="credit-row"><b>Paid once</b><span>$150,000 at pilot start; no T&amp;M.</span></div>
+          <div class="credit-row"><b>Credited once</b><span>100% against the first annual invoice.</span></div>
+          <div class="credit-row"><b>Window</b><span>License executed within 90 days of readout.</span></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="after-rail">
+      <div class="ar-label">After Day 90</div>
+      {% for item in commercial.after %}
+      <div class="after-step">
+        <span class="ad">{{ item.split(' — ')[0] }}</span>
+        <b>{{ item.split(' — ')[1] }}</b>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="no-surprises">
+      <div class="ns-label">No surprises</div>
+      <div class="ns-item"><b>No T&M</b><span>The pilot is a fixed fee for a fixed scope.</span></div>
+      <div class="ns-item"><b>No data movement</b><span>Read-only; no production data leaves {{ prospect.short_name }}.</span></div>
+      <div class="ns-item"><b>No lock-in</b><span>Artifacts and evidence are yours at Day 90.</span></div>
+    </div>
+
+    <p class="terms">{{ commercial.terms }}</p>
+  </main>
+  <footer class="pagefoot">
+    <span>X-Ray Programs Office / {{ meta.document_number }}</span>
+    <span>{{ meta.footer_note }}</span>
+    <span>Page 07 / 08</span>
+  </footer>
+</section>
+
+<!-- 08 · DECISION -->
+<section class="page" data-page="08">
+  <header class="runhead">
+    <div class="brand">X<span>—</span>RAY / Executive Migration Blueprint</div>
+    <div class="runmeta">{{ prospect.name }}<br />{{ meta.classification }}</div>
+  </header>
+  <main class="page-body">
+    <div class="kicker">07 / Decision</div>
+    <h1 class="display">{{ decision.headline.replace('Not the', '<br />Not the')|safe }}</h1>
+    <p class="lede">{{ decision.lede }}</p>
+
+    <div class="decision-grid">
+      <section>
+        <div class="sec-label"><i>01</i> What we need to start</div>
+        {% for item in decision.asks %}
+        <div class="ask">
+          <div class="an">0{{ loop.index }}</div>
+          <div>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.body }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </section>
+
+      <aside class="timeline-box">
+        <div class="sec-label"><i>02</i> The 90-day clock</div>
+        {% for item in decision.timeline %}
+        <div class="timeline-item">
+          <b>{{ item.split(' — ')[0] }}</b>
+          <span>{{ item.split(' — ')[1] }}</span>
+        </div>
+        {% endfor %}
+      </aside>
+    </div>
+
+    <div class="success">
+      {% for item in decision.success %}
+      <div class="success-item"><span class="check"></span><p>{{ item }}</p></div>
+      {% endfor %}
+    </div>
+
+    <div class="approval-box">
+      <div class="ap-label">Decision requested</div>
+      <p>Approve the 90-day Codebase X-Ray Assessment. Fixed fee, read-only access, 100% credited against the first annual license.</p>
+      <div class="ap-amount"><b>{{ pilot.price }}</b><span>100% credited / {{ commercial.license }} annual license</span></div>
+    </div>
+
+    <div class="decision-quote">
+      <div class="dl">The first move</div>
+      <div class="dq">Money moves later. The first production change is a route, a shadow run and a <em>signed proof.</em></div>
+    </div>
+
+    <div class="signoff">
+      <div>
+        <div class="signature">Accepted for {{ prospect.name }}</div>
+        <div class="signature">X-Ray Programs Office</div>
+      </div>
+      <div class="closing">
+        <div class="closing-mark">X<span>—</span>RAY</div>
+        <p>{{ decision.closing }} · {{ decision.contact }}</p>
+      </div>
+    </div>
+    <p class="disclaimer">{{ decision.disclaimer }}</p>
+  </main>
+  <footer class="pagefoot">
+    <span>X-Ray Programs Office / {{ meta.document_number }}</span>
+    <span>{{ meta.footer_note }}</span>
+    <span>Page 08 / 08</span>
+  </footer>
+</section>
+
+</body>
+</html>

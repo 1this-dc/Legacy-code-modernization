@@ -1,0 +1,9 @@
+{
+  "prompt": "Slow lateral push across a bank testing lab divided by a thick glass partition: one side green terminal light, the other amber legacy light, stacks of ledger paper. Teal and orange, institutional noir, 35mm texture. No people, no readable text, no logos, no fast motion.",
+  "image": "assets/plates/03-vault-split.jpg",
+  "aspect_ratio": "16:9",
+  "resolution": "1080p",
+  "duration": 5,
+  "generate_audio": false,
+  "person_generation": "allow_adult"
+}

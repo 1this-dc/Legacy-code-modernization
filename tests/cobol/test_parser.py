@@ -1,0 +1,71 @@
+from pathlib import Path
+
+import pytest
+
+from xray.cobol.parser import CobolSyntaxError, parse_program
+
+FX = Path(__file__).resolve().parents[2] / "fixtures/carddemo"
+
+
+def test_parses_batch_program_with_no_unsupported_constructs():
+    prog = parse_program(FX / "cobol/CBACT04C.cbl", [FX / "copybooks"])
+    assert prog.name == "CBACT04C"
+    assert prog.paragraphs
+    assert prog.coverage.unsupported == []
+
+
+def test_finds_rounded_compute_on_money_field():
+    prog = parse_program(FX / "cobol/CBACT04C.cbl", [FX / "copybooks"])
+    computes = prog.find("COMPUTE")
+    assert computes and any(c.rounded for c in computes)
+
+
+def test_packed_decimal_data_items_are_preserved():
+    prog = parse_program(FX / "cobol/CBACT04C.cbl", [FX / "copybooks"])
+    packed = [d for d in prog.data_items if (d.usage or "") == "COMP-3"]
+    assert packed
+    assert any("V99" in (d.pic or "") for d in packed)
+
+
+def test_level_88_condition_name_is_attached_to_parent():
+    prog = parse_program(FX / "cobol/CBACT04C.cbl", [FX / "copybooks"])
+    cond = [d for d in prog.data_items if d.level == 88]
+    assert cond and cond[0].name == "END-OF-FILE"
+    assert cond[0].parent == "WS-EOF-SWITCH"
+    assert cond[0].value == "Y"
+
+
+def test_embedded_db2_select_is_parsed_with_table_and_operation():
+    prog = parse_program(FX / "cobol/CBTRN02C.cbl", [FX / "copybooks"])
+    sql = prog.find("EXEC_SQL")
+    assert len(sql) == 2
+    assert sql[0].data["operation"] == "SELECT"
+    assert sql[0].data["table"] == "ACCT"
+    assert "WS-BALANCE" in sql[0].data["host_vars"]
+
+
+def test_cics_construct_is_reported_not_swallowed(tmp_path):
+    p = tmp_path / "cics.cbl"
+    p.write_text(
+        "       IDENTIFICATION DIVISION.\n"
+        "       PROGRAM-ID. CICSPGM.\n"
+        "       PROCEDURE DIVISION.\n"
+        "       MAIN-PARA.\n"
+        "           EXEC CICS RETURN END-EXEC.\n"
+    )
+    prog = parse_program(p, [])
+    assert any(u.kind == "CICS" for u in prog.coverage.unsupported)
+
+
+def test_syntax_error_names_the_line(tmp_path):
+    p = tmp_path / "bad.cbl"
+    p.write_text(
+        "       IDENTIFICATION DIVISION.\n"
+        "       PROGRAM-ID. BADPGM.\n"
+        "       PROCEDURE DIVISION.\n"
+        "       MAIN-PARA.\n"
+        "           COMPUTE = 1 + 2\n"
+    )
+    with pytest.raises(CobolSyntaxError) as exc:
+        parse_program(p, [])
+    assert exc.value.line >= 5

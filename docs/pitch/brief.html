@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>X-Ray — Enterprise Modernization Brief</title>
+<style>
+  @font-face { font-family: "Plex Serif"; src: url("../../src/xray/api/static/fonts/plex-serif-400.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Plex Serif"; src: url("../../src/xray/api/static/fonts/plex-serif-600.woff2") format("woff2"); font-weight: 600; }
+  @font-face { font-family: "Plex Sans"; src: url("../../src/xray/api/static/fonts/plex-sans-400.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Plex Sans"; src: url("../../src/xray/api/static/fonts/plex-sans-600.woff2") format("woff2"); font-weight: 600; }
+  @font-face { font-family: "Plex Mono"; src: url("../../src/xray/api/static/fonts/plex-mono-400.woff2") format("woff2"); font-weight: 400; }
+
+  @page { size: 11in 8.5in; margin: 0; }
+  :root {
+    --paper: #f7f5ef; --ink: #131a17; --oxblood: #7a2e2a; --amber: #a9701a;
+    --verified: #1e5b4f; --rule: #cfc8b8; --muted: #5b625d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--paper); }
+  body {
+    width: 11in; height: 8.5in; padding: 0.36in 0.42in 0.34in;
+    color: var(--ink); font-family: "Plex Sans", sans-serif; font-size: 8pt;
+    -webkit-font-smoothing: antialiased;
+    display: flex; flex-direction: column;
+  }
+  .mono { font-family: "Plex Mono", monospace; font-variant-numeric: tabular-nums; }
+  .label { font-size: 6.4pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  .num { text-align: right; font-family: "Plex Mono", monospace; font-variant-numeric: tabular-nums; }
+
+  /* masthead */
+  header { display: flex; align-items: flex-end; justify-content: space-between; padding-bottom: 9px; border-bottom: 1.6px solid var(--ink); }
+  .mark { font-family: "Plex Serif", serif; font-weight: 600; font-size: 15.5pt; letter-spacing: 0.02em; }
+  .mark span { color: var(--oxblood); }
+  .sub { margin-top: 3px; font-size: 7.4pt; color: var(--muted); letter-spacing: 0.02em; }
+  .meta { text-align: right; line-height: 1.55; }
+  .meta b { font-weight: 600; }
+
+  h1 { font-family: "Plex Serif", serif; font-weight: 400; font-size: 20pt; line-height: 1.02; letter-spacing: -0.012em; margin-top: 12px; }
+  .strap { margin-top: 5px; font-size: 8.2pt; color: var(--muted); max-width: 6.4in; line-height: 1.45; }
+  .strap b { color: var(--ink); font-weight: 600; }
+
+  /* grid */
+  .grid { display: grid; grid-template-columns: 3.05in 3.45in 3.28in; gap: 0.26in; margin-top: 13px; }
+  .col { display: flex; flex-direction: column; gap: 15px; }
+  section { break-inside: avoid; }
+  h2 { font-size: 6.4pt; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); padding-bottom: 3px; border-bottom: 0.7px solid var(--rule); margin-bottom: 6px; }
+  h2 i { font-style: normal; color: var(--oxblood); margin-right: 5px; }
+
+  /* 01 exposure */
+  .expo { display: flex; align-items: baseline; gap: 8px; }
+  .expo .fig { font-family: "Plex Serif", serif; font-size: 27pt; line-height: 1; color: var(--oxblood); letter-spacing: -0.02em; }
+  .expo .cap { font-size: 7pt; color: var(--muted); line-height: 1.32; max-width: 1.55in; }
+  table.ledger { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  table.ledger td { padding: 3.1px 0; border-bottom: 0.5px solid var(--rule); font-size: 7.4pt; }
+  table.ledger td.num { width: 0.86in; white-space: nowrap; }
+  table.ledger tr:last-child td { border-bottom: none; }
+  .bar { display: flex; height: 5px; margin-top: 9px; }
+  .bar .b1 { background: var(--oxblood); width: 62%; }
+  .bar .b2 { background: var(--amber); width: 38%; }
+  .barkey { display: flex; justify-content: space-between; margin-top: 3px; font-size: 6.2pt; color: var(--muted); letter-spacing: 0.04em; }
+  .barkey .sw { display: inline-block; width: 5px; height: 5px; margin-right: 3px; }
+
+  /* 02 mechanism */
+  .stack { display: flex; flex-direction: column; gap: 0; }
+  .node { border: 0.7px solid var(--ink); padding: 5px 7px; display: flex; justify-content: space-between; align-items: center; background: transparent; }
+  .node.accent { border-color: var(--oxblood); }
+  .node .t { font-size: 7.6pt; font-weight: 600; }
+  .node .d { font-size: 6.6pt; color: var(--muted); margin-top: 1.5px; }
+  .node .tag { font-family: "Plex Mono", monospace; font-size: 6.3pt; color: var(--muted); }
+  .arrow { height: 9px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 6pt; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .split .node { padding: 5px 6px; }
+  .note { margin-top: 5px; font-size: 6.6pt; color: var(--muted); line-height: 1.35; }
+
+  /* 03 controls */
+  ul.controls { list-style: none; }
+  ul.controls li { display: flex; gap: 6px; padding: 3.2px 0; border-bottom: 0.5px solid var(--rule); font-size: 7.2pt; line-height: 1.28; }
+  ul.controls li:last-child { border-bottom: none; }
+  ul.controls .k { font-family: "Plex Mono", monospace; font-size: 6.4pt; color: var(--verified); min-width: 0.52in; padding-top: 1px; }
+  ul.controls b { font-weight: 600; }
+
+  /* 04 roi */
+  table.roi { width: 100%; border-collapse: collapse; }
+  table.roi td { padding: 2.7px 0; font-size: 7.3pt; border-bottom: 0.5px solid var(--rule); }
+  table.roi tr.total td { border-top: 1.1px solid var(--ink); border-bottom: 1.1px solid var(--ink); font-weight: 600; font-size: 8pt; padding: 4px 0; }
+  table.roi td:first-child small { display: block; color: var(--muted); font-size: 6.2pt; line-height: 1.25; }
+  .sens { margin-top: 5px; font-size: 6.4pt; color: var(--muted); line-height: 1.4; }
+
+  /* 05 evidence */
+  table.ev { width: 100%; border-collapse: collapse; }
+  table.ev td { padding: 2.6px 0; font-size: 7.2pt; border-bottom: 0.5px solid var(--rule); }
+  table.ev td.v { text-align: right; font-family: "Plex Mono", monospace; color: var(--verified); }
+  .gap { margin-top: 6px; font-size: 6.7pt; color: var(--muted); line-height: 1.4; }
+  .gap b { color: var(--oxblood); font-weight: 600; }
+
+  /* pilot strip */
+  .pilot { margin-top: 20px; border-top: 1.6px solid var(--ink); padding-top: 7px; display: grid; grid-template-columns: 1.35in 1fr 1.35in; gap: 0.22in; align-items: start; }
+  .pilot h3 { font-family: "Plex Serif", serif; font-weight: 600; font-size: 9.6pt; line-height: 1.15; }
+  .pilot h3 em { font-style: normal; color: var(--oxblood); }
+  .crit { display: flex; gap: 9px; }
+  .crit div { flex: 1; font-size: 6.8pt; line-height: 1.3; color: var(--muted); }
+  .crit b { display: block; font-family: "Plex Mono", monospace; font-size: 7.2pt; color: var(--ink); margin-bottom: 2px; }
+  .foot { text-align: right; font-size: 6.3pt; color: var(--muted); line-height: 1.45; }
+  .foot .sig { font-family: "Plex Serif", serif; font-size: 8.6pt; color: var(--ink); }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="mark">X<span>—</span>RAY</div>
+      <div class="sub">COBOL batch → Java Spring Boot · deterministic modernization</div>
+    </div>
+    <div class="meta label">
+      <div>Enterprise Modernization Brief</div>
+      <div style="margin-top:3px"><b>Rev 1.0</b> · November 2026</div>
+      <div>Prepared for the Office of the CTO</div>
+    </div>
+  </header>
+
+  <h1>Proof, before production.</h1>
+  <p class="strap">A bank’s migration bill is not mostly translation — it is <b>verification</b>: parallel runs, reconciliation and sign-off. X-Ray makes that verification mechanical: it parses IBM Enterprise COBOL into an explicit intermediate representation, executes it as a reference oracle, and emits Java Spring Boot that must match it <b>cent for cent</b> before anyone touches a production file.</p>
+
+  <div class="grid">
+    <!-- COLUMN 1 -->
+    <div class="col">
+      <section>
+        <h2><i>01</i>The exposure</h2>
+        <div class="expo">
+          <div class="fig">$50M</div>
+          <div class="cap">typical tier-1 core programme<br />(client-stated baseline)</div>
+        </div>
+        <table class="ledger">
+          <tr><td>Translation &amp; re-platforming</td><td class="num">30%</td></tr>
+          <tr><td>Verification, parallel run, sign-off</td><td class="num">62%</td></tr>
+          <tr><td>Programme overhead &amp; contingency</td><td class="num">8%</td></tr>
+          <tr><td>Elapsed time, manual path</td><td class="num">18–30 mo</td></tr>
+        </table>
+        <div class="bar"><div class="b1"></div><div class="b2"></div></div>
+        <div class="barkey">
+          <span><span class="sw" style="background:var(--oxblood)"></span>VERIFICATION</span>
+          <span><span class="sw" style="background:var(--amber)"></span>TRANSLATION + OVERHEAD</span>
+        </div>
+      </section>
+
+      <section>
+        <h2><i>03</i>Controls</h2>
+        <ul class="controls">
+          <li><span class="k">EGRESS</span><span><b>None.</b> The appliance makes zero outbound calls; verified by an automated check on every build.</span></li>
+          <li><span class="k">LLM</span><span><b>Optional and fenced.</b> Deterministic core; the model only proposes names. <b>LLM-on and LLM-off output is byte-identical</b> and asserted in CI.</span></li>
+          <li><span class="k">INPUT</span><span><b>Read-only mount.</b> No upload surface exists; source is never copied off the host.</span></li>
+          <li><span class="k">MONEY</span><span><b>BigDecimal only.</b> Each PIC clause carries its rounding mode into the emitted Java; floats are excluded by test.</span></li>
+          <li><span class="k">INJECT</span><span><b>Comments never reach a model.</b> COBOL comment payloads are proven inert by test, not by policy.</span></li>
+          <li><span class="k">WEB</span><span><b>Loopback only</b> with CSP, frame denial and nosniff enforced on every response.</span></li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- COLUMN 2 -->
+    <div class="col">
+      <section>
+        <h2><i>02</i>The mechanism</h2>
+        <div class="stack">
+          <div class="node"><div><div class="t">IBM Enterprise COBOL V6</div><div class="d">Batch · copybooks · COMP-3 · JCL · DB2</div></div><div class="tag">IN</div></div>
+          <div class="arrow">▼</div>
+          <div class="node accent"><div><div class="t">Parser → explicit IR</div><div class="d">Typed money, per-rule rounding, paragraph graph</div></div><div class="tag">NORMALISE</div></div>
+          <div class="arrow">▼</div>
+          <div class="split">
+            <div class="node"><div><div class="t">Oracle</div><div class="d">Interpreter runs the batch</div></div></div>
+            <div class="node"><div><div class="t">Emitter</div><div class="d">Java + BigDecimal</div></div></div>
+          </div>
+          <div class="arrow">▼ parity gate</div>
+          <div class="node"><div><div class="t">Spring Boot service</div><div class="d">Auditable, rule-by-rule traceable to source</div></div><div class="tag">OUT</div></div>
+        </div>
+        <p class="note">Three-way oracle: the <b>mainframe is the authority</b>, the IR interpreter is the volume engine, generated Java is the candidate. A migration ships only when all three agree. Unsupported constructs — CICS, online, unsupported verbs — are <b>reported, never silently dropped</b>.</p>
+      </section>
+
+      <section>
+        <h2><i>05</i>Evidence ledger — today, on the reference corpus</h2>
+        <table class="ev">
+          <tr><td>Unit &amp; integration tests passing</td><td class="v">71 / 71</td></tr>
+          <tr><td>Oracle parity, reference batch</td><td class="v">100.00%</td></tr>
+          <tr><td>Determinism, LLM-on vs LLM-off</td><td class="v">identical</td></tr>
+          <tr><td>Snapshot fingerprint</td><td class="v">a94d32f2…</td></tr>
+          <tr><td>Outbound network requests in test</td><td class="v">0</td></tr>
+          <tr><td>Browser console errors, E2E</td><td class="v">0</td></tr>
+          <tr><td>Dependency advisories (npm + pip)</td><td class="v">none</td></tr>
+        </table>
+        <p class="gap"><b>Not yet proven:</b> estate-scale throughput, JVM execution of emitted code in this environment (no JDK on the build host), and CICS/online coverage. These are pilot deliverables, not claims on this page.</p>
+      </section>
+    </div>
+
+    <!-- COLUMN 3 -->
+    <div class="col">
+      <section>
+        <h2><i>04</i>ROI model — editable, not asserted</h2>
+        <table class="roi">
+          <tr><td>Estate in scope<small>assumed mid-size tier-1 core</small></td><td class="num">5.0M LOC</td></tr>
+          <tr><td>Manual programme<small>client-stated baseline</small></td><td class="num">$50.0M</td></tr>
+          <tr><td>Verification share<small>parallel run, reconciliation, sign-off</small></td><td class="num">$31.0M</td></tr>
+          <tr><td>Automatable share<small>pilot target, replaces assumption</small></td><td class="num">70%</td></tr>
+          <tr><td>Tooling, pilot, governance<small>3-year, including run-cost</small></td><td class="num">−$2.4M</td></tr>
+          <tr class="total"><td>Net modelled saving</td><td class="num">$19.3M</td></tr>
+        </table>
+        <p class="sens">Sensitivity: at 50% automation the net saving is <b>$13.1M</b>; at 85%, <b>$24.0M</b>. Payback lands inside the first release cycle. This is a model, not a measured result — the pilot replaces every input with your own figures within four weeks.</p>
+      </section>
+
+      <section>
+        <h2><i>06</i>Why it survives audit</h2>
+        <table class="ledger">
+          <tr><td>Rule ledger</td><td class="num">every rule</td></tr>
+          <tr><td>Traceability</td><td class="num">line → line</td></tr>
+          <tr><td>Rounding</td><td class="num">per clause</td></tr>
+          <tr><td>Re-run</td><td class="num">byte-stable</td></tr>
+        </table>
+        <p class="note">Every emitted method names the COBOL paragraph and statement it came from, so an internal audit or a regulator’s question is answered by opening a file — not by commissioning a study.</p>
+      </section>
+    </div>
+  </div>
+
+  <div class="pilot">
+    <h3>Four-week<br /><em>proof pilot</em></h3>
+    <div class="crit">
+      <div><b>SCOPE</b>25 production programs, read-only copy, on your hardware, offline.</div>
+      <div><b>EXIT 01</b>Byte-identical Java from LLM-on and LLM-off runs.</div>
+      <div><b>EXIT 02</b>Parity ≥ 99.99% across 90 days of production input.</div>
+      <div><b>EXIT 03</b>Zero unresolved rounding deltas; signed audit pack.</div>
+    </div>
+    <div class="foot">
+      <div class="sig">X-Ray Programs Office</div>
+      <div>Fixed fee, credited against programme.</div>
+      <div>Confidential · contains no client data.</div>
+    </div>
+  </div>
+</body>
+</html>

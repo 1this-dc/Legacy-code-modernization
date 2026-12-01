@@ -1,0 +1,44 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. CBACT04C.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT ACCOUNT-FILE ASSIGN TO ACCTFILE
+               ORGANIZATION IS INDEXED
+               ACCESS MODE IS SEQUENTIAL
+               RECORD KEY IS ACCT-ID
+               FILE STATUS IS WS-FILE-STATUS.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  ACCOUNT-FILE.
+       01  ACCOUNT-RECORD.
+           05  ACCT-ID                 PIC 9(11).
+           05  ACCT-CURR-BAL           PIC S9(9)V99 COMP-3.
+           05  ACCT-CREDIT-LIMIT       PIC S9(9)V99 COMP-3.
+           05  ACCT-CURR-CYC-CREDIT    PIC S9(9)V99 COMP-3.
+           05  ACCT-CURR-CYC-DEBIT     PIC S9(9)V99 COMP-3.
+       WORKING-STORAGE SECTION.
+       01  WS-FILE-STATUS             PIC XX.
+       01  WS-INTEREST-RATE           PIC S9(3)V9(6) COMP-3
+                                      VALUE 0.0525.
+       01  WS-DAYS-IN-YEAR            PIC 9(3) VALUE 365.
+       01  WS-DAILY-INT-CALC          PIC S9(9)V9(6) COMP-3.
+       01  WS-TOTAL-INT               PIC S9(9)V99 COMP-3.
+       01  WS-EOF-SWITCH              PIC X VALUE 'N'.
+           88  END-OF-FILE            VALUE 'Y'.
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           OPEN INPUT ACCOUNT-FILE
+           PERFORM 1000-PROCESS-ACCOUNTS UNTIL END-OF-FILE
+           CLOSE ACCOUNT-FILE
+           STOP RUN.
+       1000-PROCESS-ACCOUNTS.
+           READ ACCOUNT-FILE
+               AT END SET END-OF-FILE TO TRUE
+               NOT AT END PERFORM 2000-CALC-INTEREST
+           END-READ.
+       2000-CALC-INTEREST.
+           COMPUTE WS-DAILY-INT-CALC ROUNDED =
+               ACCT-CURR-BAL * WS-INTEREST-RATE / WS-DAYS-IN-YEAR
+           COMPUTE WS-TOTAL-INT = WS-DAILY-INT-CALC * 30
+           END-COMPUTE.

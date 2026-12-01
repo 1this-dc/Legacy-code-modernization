@@ -1,0 +1,9 @@
+{
+  "prompt": "Slow cinematic dolly-in on a sealed steel door with a biometric lock inside a bank's private server room. No windows, no external network cables, volumetric haze, warm teal cable management, orange status lights. The door stays closed. 35mm institutional noir. No people, no readable text, no logos.",
+  "image": "C:\\Users\\hoffspring\\.config\\freebuff-desktop\\local-projects\\33ece9bf-7330-4181-a9bc-37db83182b76\\video-series\\assets\\plates\\05-airgap-door.jpg",
+  "aspect_ratio": "16:9",
+  "resolution": "1080p",
+  "duration": 5,
+  "generate_audio": false,
+  "person_generation": "allow_adult"
+}
