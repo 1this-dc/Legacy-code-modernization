@@ -177,13 +177,23 @@ def test_repository_contains_no_obvious_credentials():
     ]
     skip = {".git", "node_modules", "build", ".venv", "__pycache__", ".tools", "docs",
             ".freebuff", ".pytest_cache"}
+    # Binary formats never hold a text credential, and a 105 MB executable cannot
+    # be decoded as UTF-8: skip by suffix and by size before reading anything.
+    binary_suffixes = {
+        ".exe", ".dll", ".so", ".dylib", ".bin", ".jar", ".pyc", ".pyo",
+        ".class", ".wasm", ".pdf", ".woff", ".woff2", ".png", ".jpg",
+        ".jpeg", ".ico", ".zip", ".mp4", ".wav",
+    }
+    max_scan_bytes = 2 * 1024 * 1024
     findings = []
     for path in ROOT.rglob("*"):
         if not path.is_file() or any(part in skip for part in path.parts):
             continue
-        if path.suffix.lower() in {".woff2", ".png", ".jpg", ".ico", ".zip"}:
+        if path.suffix.lower() in binary_suffixes:
             continue
         try:
+            if path.stat().st_size > max_scan_bytes:
+                continue
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
