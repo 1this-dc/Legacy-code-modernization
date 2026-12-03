@@ -45,7 +45,10 @@ def main() -> int:
     failed_requests: list[str] = []
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel=CHANNEL, headless=True)
+        launch_options = {"headless": True}
+        if CHANNEL and CHANNEL != "chromium":
+            launch_options["channel"] = CHANNEL
+        browser = p.chromium.launch(**launch_options)
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.on(
             "console",
@@ -92,11 +95,11 @@ def main() -> int:
         )
 
         page.click('[data-view="parity"]')
-        parity_ready = poll(page, "document.querySelectorAll('#parity-rows tr').length === 4")
+        parity_ready = poll(page, "document.querySelectorAll('#parity-rows tr').length === 10")
         check("parity matrix rendered", parity_ready)
         percent = page.inner_text("#parity-percent").strip()
         check("parity figure", percent == "100.00%", percent)
-        check("parity rows", page.locator("#parity-rows tr").count() == 4)
+        check("parity rows", page.locator("#parity-rows tr").count() == 10)
 
         previous = page.evaluate("getComputedStyle(document.body).backgroundColor")
         page.click("#theme-toggle")

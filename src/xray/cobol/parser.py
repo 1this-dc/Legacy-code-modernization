@@ -62,6 +62,21 @@ _SKIP_PREFIXES = (
 # Words that can never open a paragraph, even when followed by a period.
 _NEVER_PARAGRAPH = {"COPY", "EXEC", "EJECT", "SKIP", "CONTINUE", "DECLARATIVES"}
 
+# Scope terminators and branch words: they end an operand list, a sentence or
+# a block, and must never be read as another statement's target.
+_BLOCK_WORDS = {
+    "ELSE",
+    "WHEN",
+    "OTHER",
+    "END-IF",
+    "END-EVALUATE",
+    "END-READ",
+    "END-COMPUTE",
+    "END-PERFORM",
+    "END-CALL",
+    "END-WRITE",
+}
+
 _STATEMENT_VERBS = {
     "MOVE",
     "COMPUTE",
@@ -323,8 +338,12 @@ class _Parser:
 
         handler = getattr(self, f"_st_{word.lower()}", None)
         if handler is None:
-            self._skip_to_period()
-            return Stmt(word, token.line, text=token.text)
+            # Never skip a verb silently: an unhandled statement is an
+            # unsupported construct and must reach coverage.
+            self.coverage.add("STATEMENT", token.text, self.filename, token.line)
+            self.i += 1
+            self._skip_operands()
+            return Stmt("UNSUPPORTED", token.line, text=token.text)
         return handler()
 
     def _skip_to_period(self) -> None:
@@ -363,9 +382,15 @@ class _Parser:
             return True
         if token.kind in ("word", "hyphenated"):
             upper = token.text.upper()
-            if upper in _STATEMENT_VERBS:
+            if upper in _STATEMENT_VERBS or upper in _BLOCK_WORDS:
                 return True
             if upper.startswith("SQLBLOCK") or upper.startswith("UNSUPPORTEDBLOCK"):
+                return True
+            # A name alone on its line followed by a period opens a paragraph.
+            following = self._peek(1)
+            previous = self.tokens[self.i - 1] if self.i else None
+            if (following is not None and following.kind == "period"
+                    and previous is not None and previous.line != token.line):
                 return True
         return False
 
@@ -436,6 +461,7 @@ class _Parser:
             operands.append(operand)
         target = None
         rounded = False
+        giving = self._is_word(0, "GIVING")
         if self._is_word(0, "GIVING", "TO"):
             self.i += 1
             if not self._eof() and self.tokens[self.i].kind in ("word", "hyphenated"):
@@ -449,6 +475,9 @@ class _Parser:
         expr = operands[0]
         for operand in operands[1:]:
             expr = ("bin", operator, expr, operand)
+        if target and not giving and name in ("ADD", "SUBTRACT"):
+            # ADD 1 TO WS-I means WS-I = WS-I + 1, not WS-I = 1.
+            expr = ("bin", operator, ("var", target), expr)
         return Stmt("ARITH", line, rounded=rounded,
                     data={"op": name, "target": target, "expr": expr, "operator": operator})
 
@@ -459,15 +488,18 @@ class _Parser:
             raise self._error("PERFORM requires a paragraph name")
         target = self.tokens[self.i].text.upper()
         self.i += 1
+        thru = None
         if self._is_word(0, "THRU", "THROUGH"):
             self.i += 1
-            if not self._eof():
-                self.i += 1
+            if self._eof() or self.tokens[self.i].kind not in ("word", "hyphenated"):
+                raise self._error("PERFORM THRU requires a paragraph name")
+            thru = self.tokens[self.i].text.upper()
+            self.i += 1
         until = None
         if self._is_word(0, "UNTIL"):
             self.i += 1
-            until, self.i = self._expr(self.i)
-        return Stmt("PERFORM", line, data={"target": target, "until": until})
+            until = self._condition()
+        return Stmt("PERFORM", line, data={"target": target, "thru": thru, "until": until})
 
     def _st_read(self) -> Stmt:
         line = self.tokens[self.i].line
@@ -551,9 +583,184 @@ class _Parser:
     _st_display = lambda self: self._simple("DISPLAY")  # noqa: E731
     _st_accept = lambda self: self._simple("ACCEPT")  # noqa: E731
     _st_initialize = lambda self: self._simple("INITIALIZE")  # noqa: E731
-    _st_call = lambda self: self._simple("CALL")  # noqa: E731
-    _st_write = lambda self: self._simple("WRITE")  # noqa: E731
     _st_rewrite = lambda self: self._simple("REWRITE")  # noqa: E731
+
+    def _st_call(self) -> Stmt:
+        line = self.tokens[self.i].line
+        self.i += 1
+        if self._eof():
+            raise self._error("CALL requires a program name")
+        target = self.tokens[self.i].text.strip("'\"").upper()
+        self.i += 1
+        using: list[str] = []
+        if self._is_word(0, "USING"):
+            self.i += 1
+            while not self._eof() and not self._at_statement_boundary():
+                token = self.tokens[self.i]
+                if token.kind in ("word", "hyphenated"):
+                    using.append(token.text.upper())
+                self.i += 1
+        return Stmt("CALL", line, data={"target": target, "using": using})
+
+    def _st_write(self) -> Stmt:
+        line = self.tokens[self.i].line
+        self.i += 1
+        target = ""
+        if not self._eof() and self.tokens[self.i].kind in ("word", "hyphenated"):
+            target = self.tokens[self.i].text.upper()
+            self.i += 1
+        self._skip_operands()
+        return Stmt("WRITE", line, data={"file": target})
+
+    # -- control flow ----------------------------------------------------
+    def _parse_block(self, stops: set[str]) -> list[Stmt]:
+        """Parse statements until one of ``stops`` or the sentence period.
+
+        COBOL scopes IF/EVALUATE with END-IF/END-EVALUATE, not with a period,
+        so a block parser must stop at the terminator and at a period without
+        consuming either.
+        """
+        statements: list[Stmt] = []
+        while not self._eof():
+            token = self.tokens[self.i]
+            if token.kind == "period":
+                break
+            if token.kind in ("word", "hyphenated") and token.text.upper() in stops:
+                break
+            before = self.i
+            statements.append(self._statement())
+            if self.i == before:  # defensive: never loop on malformed input
+                self.i += 1
+        return statements
+
+    def _st_if(self) -> Stmt:
+        line = self.tokens[self.i].line
+        self.i += 1
+        condition = self._condition()
+        then = self._parse_block({"ELSE", "END-IF"})
+        other: list[Stmt] = []
+        if self._is_word(0, "ELSE"):
+            self.i += 1
+            other = self._parse_block({"END-IF"})
+        if self._is_word(0, "END-IF"):
+            self.i += 1
+        return Stmt("IF", line, data={"condition": condition, "then": then, "else": other})
+
+    def _st_evaluate(self) -> Stmt:
+        line = self.tokens[self.i].line
+        self.i += 1
+        subject = None
+        if not self._is_word(0, "WHEN"):
+            if self._is_word(0, "TRUE"):
+                self.i += 1
+            else:
+                subject, self.i = self._expr(self.i)
+        whens: list[dict] = []
+        while self._is_word(0, "WHEN"):
+            self.i += 1
+            test = None
+            if self._is_word(0, "OTHER"):
+                self.i += 1
+            else:
+                test = self._condition()
+            whens.append({"test": test, "body": self._parse_block({"WHEN", "END-EVALUATE"})})
+        if self._is_word(0, "END-EVALUATE"):
+            self.i += 1
+        return Stmt("EVALUATE", line, data={"subject": subject, "whens": whens})
+
+    def _st_go(self) -> Stmt:
+        line = self.tokens[self.i].line
+        self.i += 1
+        if self._is_word(0, "TO"):
+            self.i += 1
+        label = ""
+        if not self._eof() and self.tokens[self.i].kind in ("word", "hyphenated"):
+            label = self.tokens[self.i].text.upper()
+            self.i += 1
+        return Stmt("GO", line, data={"label": label})
+
+    # -- conditions ------------------------------------------------------
+    def _condition(self) -> tuple:
+        return self._condition_or()
+
+    def _condition_or(self) -> tuple:
+        left = self._condition_and()
+        while self._is_word(0, "OR"):
+            self.i += 1
+            left = ("or", left, self._condition_and())
+        return left
+
+    def _condition_and(self) -> tuple:
+        left = self._condition_not()
+        while self._is_word(0, "AND"):
+            self.i += 1
+            left = ("and", left, self._condition_not())
+        return left
+
+    def _condition_not(self) -> tuple:
+        if self._is_word(0, "NOT"):
+            self.i += 1
+            return ("not", self._condition_not())
+        return self._comparison()
+
+    def _comparison(self) -> tuple:
+        start = self.i
+        if self._is_punct(0, "("):
+            self.i += 1
+            try:
+                inner = self._condition_or()
+                if not self._is_punct(0, ")"):
+                    raise self._error("expected ')' after condition")
+                self.i += 1
+                if self._comparison_operator() is None:
+                    return inner
+            except CobolSyntaxError:
+                pass
+            self.i = start
+        left, self.i = self._expr(self.i)
+        operator = self._comparison_operator()
+        if operator is None:
+            return left
+        right, self.i = self._expr(self.i)
+        return ("cmp", operator, left, right)
+
+    def _comparison_operator(self) -> str | None:
+        negate = False
+        if self._is_word(0, "NOT"):
+            negate = True
+            self.i += 1
+        token = self._peek()
+        if token is None or token.kind != "punct":
+            if negate:
+                self.i -= 1
+            return None
+        if token.text == ">":
+            if self._is_punct(1, "="):
+                self.i += 2
+                operator = ">="
+            else:
+                self.i += 1
+                operator = ">"
+        elif token.text == "<":
+            if self._is_punct(1, ">"):
+                self.i += 2
+                operator = "<>"
+            elif self._is_punct(1, "="):
+                self.i += 2
+                operator = "<="
+            else:
+                self.i += 1
+                operator = "<"
+        elif token.text == "=":
+            self.i += 1
+            operator = "="
+        else:
+            if negate:
+                self.i -= 1
+            return None
+        if not negate:
+            return operator
+        return {"=": "<>", "<>": "=", "<": ">=", "<=": ">", ">": "<=", ">=": "<"}[operator]
 
     # -- expressions -----------------------------------------------------
     def _expr(self, index: int) -> tuple[tuple, int]:

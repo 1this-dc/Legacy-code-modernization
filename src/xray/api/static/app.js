@@ -3,15 +3,33 @@
   "use strict";
 
   var state = { programs: [], graph: null, equivalence: null, selected: null };
+  var authToken = "";
+  var authRetry = false;
+  try { authToken = sessionStorage.getItem("xray-api-token") || ""; } catch (e) { authToken = ""; }
 
   function el(id) { return document.getElementById(id); }
+  function requestToken() {
+    var value = window.prompt("Enter the local X-Ray API token");
+    if (!value) return false;
+    authToken = value;
+    try { sessionStorage.setItem("xray-api-token", value); } catch (e) { /* private mode */ }
+    return true;
+  }
+  function authHeaders(headers) {
+    if (authToken) headers.Authorization = "Bearer " + authToken;
+    return headers;
+  }
   function esc(value) {
     return String(value == null ? "" : value)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
   }
   function getJSON(url) {
-    return fetch(url, { headers: { accept: "application/json" } }).then(function (response) {
+    return fetch(url, { headers: authHeaders({ accept: "application/json" }) }).then(function (response) {
+      if (response.status === 401 && !authRetry) {
+        authRetry = true;
+        if (requestToken()) return getJSON(url);
+      }
       if (!response.ok) throw new Error(url + " -> " + response.status);
       return response.json();
     });
@@ -159,12 +177,15 @@
       el("parity-percent").textContent = data.percent.toFixed(2) + "%";
       el("parity-oracle").textContent = data.oracle;
       el("parity-detail").textContent =
-        data.passed + " / " + data.total + " cases · " + data.fields_compared + " fields in scope";
+        data.passed + " / " + data.total + " vectors · " +
+        (data.cases_run || data.total) + " cases · " + data.fields_compared + " fields compared";
       el("tab-parity-meta").textContent = data.percent.toFixed(2) + "%";
       el("parity-rows").innerHTML = data.rows.map(function (row) {
         var ok = row.status === "pass";
         return "<tr class=\"border-b border-rule/60\">" +
+          "<td class=\"py-1.5 pr-4\">" + esc(row.program) + "</td>" +
           "<td class=\"py-1.5 pr-4\">" + esc(row.case_id) + "</td>" +
+          "<td class=\"py-1.5 pr-4\">" + esc(row.field) + "</td>" +
           "<td class=\"py-1.5 pr-4 text-right\">" + esc(row.input) + "</td>" +
           "<td class=\"py-1.5 pr-4 text-right\">" + esc(row.expected) + "</td>" +
           "<td class=\"py-1.5 pr-4 text-right\">" + esc(row.actual) + "</td>" +
@@ -173,6 +194,27 @@
           (ok ? "pass" : "fail") + "</span></td></tr>";
       }).join("");
       el("junit-note").textContent = "JUnit 5: " + data.junit;
+    }).catch(fail);
+  }
+
+  function downloadEvidence(event) {
+    event.preventDefault();
+    fetch("/api/evidence?download=1", { headers: authHeaders({}) }).then(function (response) {
+      if (response.status === 401 && !authRetry) {
+        authRetry = true;
+        if (requestToken()) return downloadEvidence(event);
+      }
+      if (!response.ok) throw new Error("evidence -> " + response.status);
+      return response.blob().then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = "evidence.json";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      });
     }).catch(fail);
   }
 
@@ -195,9 +237,9 @@
 
     getJSON("/api/overview").then(function (overview) {
       el("snapshot-hash").textContent = "sha256 · " + overview.sha256.slice(0, 12);
-    }).catch(function () { /* header detail is non-essential */ });
-
-    loadPrograms().then(loadGraph);
+    }).catch(function () { /* header detail is non-essential */ }).then(function () {
+      return loadPrograms();
+    }).then(loadGraph).catch(fail);
     document.querySelectorAll(".view-tab").forEach(function (tab) {
       tab.addEventListener("click", function () { show(tab.getAttribute("data-view")); });
     });
@@ -206,6 +248,9 @@
       if (state.graph) XRayGraph.render(state.graph, selectNode);
     });
     el("relayout").addEventListener("click", function () { XRayGraph.relayout(); });
+    if (el("export-evidence")) {
+      el("export-evidence").addEventListener("click", downloadEvidence);
+    }
   }
 
   document.addEventListener("DOMContentLoaded", boot);

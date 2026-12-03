@@ -1,7 +1,8 @@
-"""End-to-end backend check: analyze -> equivalence tests -> Java services."""
+"""End-to-end backend check: analyze -> emit -> generate -> JUnit execution."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -10,6 +11,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from xray.harness.junit_gate import find_junit_jar  # noqa: E402
+
+JUNIT_URL = (
+    "https://repo1.maven.org/maven2/org/junit/platform/"
+    "junit-platform-console-standalone/1.10.2/"
+    "junit-platform-console-standalone-1.10.2.jar"
+)
 
 
 def run(args: list[str]) -> None:
@@ -22,6 +32,18 @@ def run(args: list[str]) -> None:
         print(result.stderr, file=sys.stderr)
         raise SystemExit(f"command failed: xray {' '.join(args)}")
     print(result.stdout.strip())
+
+
+def junit_launcher() -> Path:
+    """A repo-level e2e must execute the suites, not skip them."""
+    launcher = find_junit_jar()
+    if launcher is None:
+        raise SystemExit(
+            "JUnit console launcher not found. Download it once with:\n"
+            f"  curl -fL -o junit-platform-console-standalone-1.10.2.jar {JUNIT_URL}\n"
+            "then set XRAY_JUNIT_JAR to that file (see docs/MVP_PLAN.md)."
+        )
+    return launcher
 
 
 def main() -> int:
@@ -43,15 +65,55 @@ def main() -> int:
     assert data["coverage"]["clean"], data["coverage"]["unsupported"]
     assert (snapshot / "SHA256").read_text().strip()
     assert (java / "pom.xml").exists()
-    assert list(java.rglob("*EquivalenceTest.java")), "no JUnit tests emitted"
+    junit = {path.name for path in java.rglob("*EquivalenceTest.java")}
+    assert {"CBACT04CEquivalenceTest.java", "CBTRN02CEquivalenceTest.java"} <= junit, junit
     assert list(java.rglob("*Service.java")), "no Java services emitted"
+
+    assert (snapshot / "graph.db").exists(), "no graph.db written"
+    evidence_path = snapshot / "evidence.json"
+    evidence_digest = (snapshot / "evidence.json.sha256").read_text().strip()
+    assert hashlib.sha256(evidence_path.read_bytes()).hexdigest() == evidence_digest
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    assert evidence["snapshot"]["sha256"] == data["sha256"]
+    assert evidence["rules"] and evidence["java"]["compile"]["ok"]
+    assert evidence["equivalence"]["fields_compared"] == 3
+    assert evidence["equivalence"]["cases_run"] == 6
+    assert str(ROOT.as_posix()) not in evidence_path.read_text(encoding="utf-8")
 
     first = (snapshot / "SHA256").read_text().strip()
     run(["analyze", "fixtures/carddemo", "--out", str(snapshot)])
     second = (snapshot / "SHA256").read_text().strip()
     assert first == second, f"snapshot is not reproducible: {first} != {second}"
 
-    print(f"e2e: ok programs={len(data['programs'])} sha256={first}")
+    # Re-analysis writes an analyze-only pack; regenerate so the artifact left
+    # on disk carries the Java hashes and compiler verdict too.
+    run(["generate", "--snapshot", str(snapshot), "--out", str(java), "--no-llm"])
+    refreshed = json.loads(evidence_path.read_text(encoding="utf-8"))
+    refreshed_digest = (snapshot / "evidence.json.sha256").read_text().strip()
+    assert hashlib.sha256(evidence_path.read_bytes()).hexdigest() == refreshed_digest
+    assert refreshed["java"]["compile"]["ok"]
+
+    # Compile and execute both equivalence suites through the real launcher.
+    # This runs last so the evidence left on disk carries the measured verdict.
+    launcher = junit_launcher()
+    run(["harness", "verify", "--snapshot", str(snapshot),
+         "--java", str(java), "--tests", str(java),
+         "--junit-jar", str(launcher)])
+    gate = json.loads((snapshot / "junit.json").read_text(encoding="utf-8"))
+    assert gate["mode"] == "junit", gate
+    assert gate["ok"] is True, gate["detail"]
+    assert gate["tests"] == 10, gate
+    assert gate["failures"] == 0 and gate["errors"] == 0, gate
+    assert gate["programs_executed"] == ["CBACT04C", "CBTRN02C"], gate
+    final = json.loads(evidence_path.read_text(encoding="utf-8"))
+    assert final["java"]["junit"]["ok"] is True, final["java"]["junit"]
+    assert final["java"]["junit"]["tests"] == 10, final["java"]["junit"]
+    final_digest = (snapshot / "evidence.json.sha256").read_text().strip()
+    assert hashlib.sha256(evidence_path.read_bytes()).hexdigest() == final_digest
+
+    print(f"e2e: ok programs={len(data['programs'])} sha256={first} "
+          f"junit={gate['passed']}/{gate['tests']} "
+          f"suites={', '.join(gate['programs_executed'])}")
     return 0
 
 

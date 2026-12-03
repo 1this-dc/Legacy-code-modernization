@@ -59,8 +59,15 @@ class IrProgram:
 def walk_block(block: IrBlock) -> Iterator[IrInstr]:
     for instr in block:
         yield instr
-        for value in instr.args.values():
-            if isinstance(value, list):
-                nested = [v for v in value if isinstance(v, IrInstr)]
-                if nested:
-                    yield from walk_block(nested)
+        yield from _walk_values(instr.args.values())
+
+
+def _walk_values(values) -> Iterator[IrInstr]:
+    """Walk arbitrary nested structures: lists of instructions, dicts of blocks."""
+    for value in values:
+        if isinstance(value, IrInstr):
+            yield from walk_block([value])
+        elif isinstance(value, list):
+            yield from _walk_values(value)
+        elif isinstance(value, dict):
+            yield from _walk_values(value.values())

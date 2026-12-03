@@ -6,6 +6,7 @@ used because binary floats cannot represent cents exactly.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal
 
@@ -63,13 +64,21 @@ def parse_pic(pic: str, usage: str | None = None) -> PicType:
     if "V" in body:
         whole, frac = body.split("V", 1)
     else:
-        whole, frac = body, ""
+        # No assumed decimal point: a trailing P run scales the value up
+        # (9(3)P(2) stores 123 for 12,300), i.e. a negative scale.
+        trailing = re.search(r"(P(?:\(\d+\))*)$", body)
+        if trailing:
+            whole, frac = body[: trailing.start()], trailing.group(1)
+        else:
+            whole, frac = body, ""
     whole = _expand(whole)
     frac = _expand(frac)
     if any(ch in "XA" for ch in whole + frac):
         raise ValueError(f"not a numeric PIC: {pic}")
     if any(ch not in "9P" for ch in whole + frac):
         raise ValueError(f"unsupported PIC: {pic}")
+    if "P" in whole:
+        raise ValueError(f"leading P scaling is not supported: {pic}")
     scale = frac.count("9") - frac.count("P")
     digits = whole.count("9") + frac.count("9")
     if digits <= 0:
@@ -77,7 +86,7 @@ def parse_pic(pic: str, usage: str | None = None) -> PicType:
     key = (usage or "").strip().upper()
     if key not in _ALIASES:
         raise ValueError(f"unsupported USAGE: {usage}")
-    return PicType(digits=digits, scale=max(scale, 0), signed=signed, usage=_ALIASES[key])
+    return PicType(digits=digits, scale=scale, signed=signed, usage=_ALIASES[key])
 
 
 def _scaled_int(value: Decimal, t: PicType) -> tuple[int, bool]:

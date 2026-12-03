@@ -11,9 +11,53 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from xray.ir.model import walk_block
+
 _COPY_RE = re.compile(r"^\s*COPY\s+([A-Za-z0-9_-]+)", re.IGNORECASE | re.MULTILINE)
 _PGM_RE = re.compile(r"EXEC\s+PGM=([A-Za-z0-9_-]+)", re.IGNORECASE)
 _DSN_RE = re.compile(r"DD\s+DSN=([A-Za-z0-9_.\-]+)", re.IGNORECASE)
+
+
+def _reachable_paragraphs(ast, ir) -> set[str]:
+    """Per-program reachability: fall-through, PERFORM (incl. THRU) and GO TO.
+
+    Reachability is scoped to one program: COBOL estates reuse paragraph names
+    (``0000-MAIN``, ``9000-EXIT``) everywhere, so one global set understates
+    dead code across the estate.
+    """
+    order = [paragraph.name for paragraph in ast.paragraphs]
+    if not order:
+        return set()
+
+    reachable: set[str] = set()
+    start = order.index(ir.entry) if ir.entry in order else 0
+    for name in order[start:]:
+        reachable.add(name)
+        # STOP RUN or a GO TO ends the linear fall-through approximation.
+        if any(i.op in ("HALT", "GO") for i in walk_block(ir.paragraphs.get(name, []))):
+            break
+
+    pending = list(reachable)
+    while pending:
+        name = pending.pop()
+        for instr in walk_block(ir.paragraphs.get(name, [])):
+            targets: list[str] = []
+            if instr.op == "PERFORM":
+                target = str(instr.args.get("target", "")).upper()
+                thru = str(instr.args.get("thru") or "").upper()
+                targets.append(target)
+                if target in order and thru in order:
+                    low, high = order.index(target), order.index(thru)
+                    if low > high:
+                        low, high = high, low
+                    targets.extend(order[low : high + 1])
+            elif instr.op == "GO":
+                targets.append(str(instr.args.get("label", "")).upper())
+            for target in targets:
+                if target in order and target not in reachable:
+                    reachable.add(target)
+                    pending.append(target)
+    return reachable
 
 
 def build_graph(root: Path, programs: list[tuple[object, object]]) -> dict:
@@ -59,29 +103,30 @@ def build_graph(root: Path, programs: list[tuple[object, object]]) -> dict:
             edges.add((job_id, f"DS:{dsn}", "DD"))
 
     called: set[str] = set()
-    performed: set[str] = set()
     dead_paragraphs: list[dict] = []
+    # One directory scan for COPY sources: the per-program loop used to glob
+    # the whole cobol directory again for every program (O(P^2)).
+    cobol_texts = {
+        path.name: path.read_text(encoding="utf-8", errors="replace")
+        for path in sorted((root / "cobol").glob("*.cbl"))
+    }
 
     for ast, ir in programs:
         add_node(ast.name, "program", file=ast.file)
         instructions = ir.instructions()
 
-        for path in sorted((root / "cobol").glob("*.cbl")):
-            if path.name != ast.file:
-                continue
-            for copybook in _COPY_RE.findall(path.read_text(encoding="utf-8", errors="replace")):
-                copybook = copybook.upper()
-                add_node(f"CPY:{copybook}", "copybook", label=copybook)
-                edges.add((ast.name, f"CPY:{copybook}", "COPY"))
+        for copybook in _COPY_RE.findall(cobol_texts.get(ast.file, "")):
+            copybook = copybook.upper()
+            add_node(f"CPY:{copybook}", "copybook", label=copybook)
+            edges.add((ast.name, f"CPY:{copybook}", "COPY"))
 
         for instr in instructions:
             if instr.op == "CALL":
                 target = str(instr.args.get("target", "")).upper()
                 if target:
                     called.add(target)
+                    add_node(target, "program")
                     edges.add((ast.name, target, "CALL"))
-            elif instr.op == "PERFORM":
-                performed.add(str(instr.args.get("target", "")).upper())
             elif instr.op in ("READ", "WRITE"):
                 dataset = str(instr.args.get("file", "")).upper()
                 if dataset:
@@ -94,9 +139,9 @@ def build_graph(root: Path, programs: list[tuple[object, object]]) -> dict:
                     add_node(f"TBL:{table}", "table", label=table)
                     edges.add((ast.name, f"TBL:{table}", "SQL"))
 
-        entry = ast.paragraphs[0].name if ast.paragraphs else ""
+        reachable = _reachable_paragraphs(ast, ir)
         for paragraph in ast.paragraphs:
-            if paragraph.name != entry and paragraph.name not in performed:
+            if paragraph.name not in reachable:
                 dead_paragraphs.append(
                     {
                         "program": ast.name,

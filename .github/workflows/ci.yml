@@ -1,0 +1,185 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: "1"
+  JUNIT_VERSION: "1.10.2"
+  JUNIT_SHA256: "a1de557821293ce903c213c694165fff532cf92081bac4238b9e05b35f04f43f"
+
+jobs:
+  verify:
+    name: Full verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.lock
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements.lock
+
+      - name: Verify lock and SBOM integrity
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          lock = Path("requirements.lock").read_text(encoding="utf-8")
+          assert "--hash=sha256:" in lock, "requirements.lock has no hashes"
+          assert "sys_platform == 'win32'" in lock
+
+          sbom = json.loads(Path("sbom.json").read_text(encoding="utf-8"))
+          assert sbom["specVersion"] == "1.6", sbom["specVersion"]
+          assert len(sbom["components"]) >= 40, len(sbom["components"])
+          missing = [
+              component["name"]
+              for component in sbom["components"]
+              if not any(ref.get("hashes") for ref in component.get("externalReferences", []))
+          ]
+          assert not missing, f"SBOM components without hashes: {missing}"
+          print(f"lock+sBOM ok: {len(sbom['components'])} components, all hashed")
+          PY
+
+      - name: Full pytest suite
+        env:
+          PYTHONPATH: src
+        run: python -m pytest -o addopts="" -q
+
+      - name: Fetch pinned JUnit launcher
+        run: |
+          mkdir -p build/tools
+          JAR="build/tools/junit-platform-console-standalone-${JUNIT_VERSION}.jar"
+          curl -fL --retry 3 -o "$JAR" \
+            "https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/${JUNIT_VERSION}/junit-platform-console-standalone-${JUNIT_VERSION}.jar"
+          echo "${JUNIT_SHA256}  ${JAR}" | sha256sum -c -
+
+      - name: Analyze, generate and execute both equivalence suites
+        run: python scripts/e2e.py
+
+      - name: Build wheel
+        run: python -m pip wheel . --no-deps --wheel-dir dist
+
+      - name: Install wheel into an isolated venv
+        run: |
+          python -m venv build/ci-venv
+          build/ci-venv/bin/python -m pip install --upgrade pip
+          build/ci-venv/bin/python -m pip install --require-hashes -r requirements.lock
+          build/ci-venv/bin/python -m pip install --no-deps dist/*.whl
+
+      - name: Installed-wheel CLI and serve smoke
+        run: |
+          rm -rf build/ci-snap build/ci-java build/ci-harness
+          build/ci-venv/bin/xray analyze fixtures/carddemo --out build/ci-snap
+          build/ci-venv/bin/xray generate --snapshot build/ci-snap --out build/ci-java --no-llm
+          build/ci-venv/bin/xray harness emit --snapshot build/ci-snap --out build/ci-harness
+          build/ci-venv/bin/xray harness verify \
+            --snapshot build/ci-snap \
+            --java build/ci-java \
+            --tests build/ci-harness \
+            --junit-jar "build/tools/junit-platform-console-standalone-${JUNIT_VERSION}.jar"
+
+          build/ci-venv/bin/xray serve --snapshot build/ci-snap --java build/ci-java --port 8021 \
+            > build/ci-serve.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8021/api/health >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 0.25
+          done
+          test "$ready" = "1"
+          curl -fsS http://127.0.0.1:8021/api/health
+          curl -fsS -D build/ci-headers.txt http://127.0.0.1:8021/api/evidence >/dev/null
+          grep -qi '^cache-control: no-store' build/ci-headers.txt
+
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          gate = json.loads(Path("build/ci-snap/junit.json").read_text(encoding="utf-8"))
+          assert gate["mode"] == "junit", gate
+          assert gate["ok"] is True, gate
+          assert gate["tests"] == 10, gate
+          assert gate["failures"] == 0 and gate["errors"] == 0, gate
+          assert gate["programs_executed"] == ["CBACT04C", "CBTRN02C"], gate
+          print(f"installed-wheel gate: {gate['passed']}/{gate['tests']} suites={gate['programs_executed']}")
+          PY
+
+          kill "$SERVER_PID"
+          wait "$SERVER_PID" 2>/dev/null || true
+          trap - EXIT
+
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: Browser E2E
+        run: |
+          build/ci-venv/bin/xray serve --snapshot build/ci-snap --java build/ci-java --port 8017 \
+            > build/ci-browser.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8017/api/health >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 0.25
+          done
+          test "$ready" = "1"
+
+          XRAY_BROWSER=chromium XRAY_BASE_URL=http://127.0.0.1:8017 \
+            python scripts/e2e_browser.py
+
+          kill "$SERVER_PID"
+          wait "$SERVER_PID" 2>/dev/null || true
+          trap - EXIT
+
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xray-verification
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            dist/*.whl
+            requirements.lock
+            sbom.json
+            build/snap/junit.json
+            build/snap/evidence.json
+            build/ci-snap/junit.json
+            build/ci-snap/evidence.json
+            build/ci-serve.log
+            build/ci-browser.log

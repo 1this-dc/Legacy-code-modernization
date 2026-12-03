@@ -4,9 +4,9 @@
 
 **Goal:** Ship a working, air-gapped appliance MVP that parses IBM Enterprise COBOL batch source, proves field-level output equivalence against a golden corpus, emits JUnit 5 regression tests, translates one money-path program to deterministic Spring Boot Java, and renders the whole estate as a queryable X-Ray dashboard.
 
-**Architecture:** Python 3.13 owns analysis, the explicit-semantics IR, the interpreter (the volume oracle), the harness, and the API. A hand-written ANTLR4 subset grammar targets IBM Enterprise COBOL V6 fixed-format batch. All three product modules read one immutable, content-hashed snapshot artifact; nothing is computed twice and every finding cites the snapshot hash plus `file:line`. Java 21 appears only in emitted artifacts and their test runs.
+**Architecture:** Python 3.13 owns analysis, the explicit-semantics IR, the interpreter (the volume oracle), the harness, and the API. A hand-written fixed-format parser targets IBM Enterprise COBOL V6 batch source. The CLI and HTTP dashboard operate on one immutable, content-hashed snapshot artifact; findings cite the snapshot hash plus `file:line`. The MCP service parses requested modules on demand. Java 21 appears only in emitted artifacts and their test runs.
 
-**Tech Stack:** Python 3.13 · ANTLR 4.13.2 (`antlr4-python3-runtime`) · `pytest` · FastAPI + Jinja2 + vendored Cytoscape.js · SQLite (stdlib) · JDK 21 + Maven 3.9 (project-local, in `.tools/`) · JUnit 5 · Spring Boot 3.3
+**Tech Stack:** Python 3.13 · `pytest` · FastAPI + Jinja2 + vendored Cytoscape.js · SQLite (stdlib) · JDK 21 (optional project-local toolchain) · JUnit 5 · Spring Boot 3.3
 
 **Spec:** `docs/MVP_PLAN.md` §0 — no separate design document exists; §0 is normative and travels with this plan.
 
@@ -33,7 +33,6 @@ Locked in the design conversation; do not reopen without the owner.
 ## Global Constraints
 
 - Python **3.13** (`python` on PATH). Pin every dependency in `pyproject.toml`; no unpinned extras.
-- `antlr4-python3-runtime==4.13.2` and `antlr-4.13.2-complete.jar` must match exactly.
 - JDK 21 and Maven 3.9 are **project-local** under `.tools/`; never rely on the system Java (it is broken on this machine). Always invoke `$JAVA_HOME/bin/java` and `.tools/maven/bin/mvn`.
 - No network at runtime. No CDN, no remote fonts, no analytics.
 - Every snapshot is immutable and content-hashed; a rerun over identical inputs must produce an identical `snapshot_sha256` (determinism test in Task 10).
@@ -71,30 +70,133 @@ Failure modes the spec implies but no acceptance test naturally covers. Each has
 
 ```
 cobol-xray/
-├── pyproject.toml
+├── pyproject.toml               # wheel deps, package data, xray/xray-mcp scripts
 ├── .gitignore
-├── docs/MVP_PLAN.md
-├── grammar/CobolSubset.g4
-├── scripts/
-│   ├── toolchain.env            # pinned versions, single source of truth
-│   ├── bootstrap_toolchain.sh   # downloads JDK/Maven/ANTLR into .tools/
-│   └── run_gnucobol_oracle.sh   # optional Tier-B oracle via Docker
+├── docs/{MVP_PLAN.md,MCP_SERVER.md,security/}
+├── scripts/{build_assets.sh,e2e.py,e2e_browser.py}
 ├── src/xray/
-│   ├── cli.py                   # discovers xray.commands.*
-│   ├── commands/                # one file per CLI subcommand (no shared edits)
-│   ├── cobol/{ast_nodes,preprocess,parser,coverage}.py
-│   ├── data/{pic,ebcdic,copybook}.py
-│   ├── ir/{model,lower,interp,money}.py
-│   ├── graph/{build,deadcode,rules,snapshot}.py
-│   ├── harness/{corpus,junit,diff,evidence}.py
-│   ├── codegen/{java_emitter.py,spring_scaffold.py,jinja/}
+│   ├── __main__.py
+│   ├── cli.py                   # analyze | harness emit/verify | generate | serve
+│   ├── snapshot.py              # canonical relative-path manifest + SHA-256
+│   ├── pipeline.py              # analyze, harness_emit, junit_gate, generate, equivalence
+│   ├── cobol/{ast_nodes,coverage,parser,preprocess}.py
+│   ├── data/{pic,ebcdic}.py
+│   ├── ir/{model,lower,interp,money,serialize}.py
+│   ├── graph/{build,rules,store}.py   # build = graph + dead; store = graph.db
+│   ├── harness/{corpus,junit,junit_gate,diff,evidence,txnlog}.py
+│   ├── codegen/{java_emitter,compile_gate}.py
 │   ├── llm/{gateway,guard}.py
-│   └── api/{app.py,templates/,static/vendor/}
-├── fixtures/carddemo/{cobol,copybooks,jcl,data,expected,NOTICE.md}
+│   ├── mcp/{server,service,loader,models,...}.py
+│   └── api/{app.py,templates/index.html,static/{app.css,app.js,graph.js,fonts/,vendor/}}
+├── fixtures/carddemo/{cobol,copybooks,jcl,expected,NOTICE.md}
 └── tests/
 ```
 
+### Implemented architecture (Step 5)
+
+The plan below was the delivery roadmap; this section is the current contract. The
+installed wheel contains both console scripts (`xray`, `xray-mcp`), the Jinja
+template, CSS/JS, local fonts and vendored Cytoscape, plus runtime dependencies
+`fastapi`, `uvicorn`, `jinja2` and `javalang`. The MCP transport remains an
+optional `.[mcp]` extra.
+
+| Module | Responsibility |
+|---|---|
+| `cobol/parser.py`, `cobol/preprocess.py` | Fixed-format source, `COPY ... REPLACING`, coverage/unsupported-construct reporting. |
+| `ir/lower.py`, `ir/interp.py`, `ir/money.py` | Explicit-semantics IR, Decimal execution, COBOL truncation vs `ROUNDED`. |
+| `graph/build.py` | Programs, copybooks, JCL, datasets, DB2 tables, dependency edges, per-program dead paragraphs. |
+| `graph/store.py` | `graph.db` tables: `programs`, `nodes`, `edges`, `paragraphs`, `paragraph_edges`, `dead`, `rules`. |
+| `snapshot.py` | Sorted relative POSIX manifest, CRLF/BOM/root normalisation, canonical digest. |
+| `harness/evidence.py` | Self-contained `evidence.json` plus `.sha256`; Java hashes, the compiler verdict and the JUnit gate result are recorded there. |
+| `harness/junit_gate.py` | Compiles the emitted services with both `*EquivalenceTest` classes and executes them through the JUnit Platform console launcher; a failure, an error or a missing suite fails the gate. |
+| `codegen/java_emitter.py`, `codegen/compile_gate.py` | Deterministic Spring services; `javac` when a JDK exists, documented `javalang` fallback otherwise. |
+| `api/app.py` | FastAPI dashboard over `snapshot.json` and `evidence.json`; `no-store` on every `/api/*` response; optional bearer token. |
+| `mcp/server.py`, `mcp/service.py` | Four read/write MCP tools with path containment and stable refusal codes. |
+
+**Analyze flow.** `pipeline.analyze(root, out)` parses every `cobol/*.cbl` once,
+lowers it to IR, extracts rules, builds the graph and dead findings, runs the
+parity vectors through the interpreter, then writes:
+
+- `snapshot.json` — programs, rules, graph, dead code, coverage, parity rows
+  with their JUnit inputs, the lowered IR of every program, the canonical
+  manifest and `sha256`. `generate` and `harness emit` replay this document
+  alone, so the COBOL tree can be archived or deleted after analysis;
+- `SHA256` — the canonical manifest digest (not a hash of the JSON file);
+- `graph.db` — the same graph plus paragraph and rule tables for SQL inspection;
+- `evidence.json` and `evidence.json.sha256` — audit pack without absolute paths
+  or timestamps, so identical trees produce byte-identical evidence.
+
+**Parity flow.** `fixtures/carddemo/expected/parity_vectors.csv` is the
+authoritative matrix. It currently covers `CBACT04C` account-file records and
+`CBTRN02C` DB2 `ACCT` rows: 6 case runs, 10 field vectors and 3 distinct fields
+(`WS-DAILY-INT-CALC`, `WS-TOTAL-INT`, `WS-BALANCE`). The same vectors are embedded in the snapshot, so
+both the evidence matrix and the emitted JUnit suites for both programs replay
+without the source tree.
+`fields_compared` is the size of that distinct-field set; it is not a PIC-item
+count and cannot be inflated by repeating one field.
+
+**JUnit gate.** `xray harness verify --snapshot SNAP --java JAVA --tests TESTS
+[--junit-jar JAR]` compiles the emitted services together with every
+`*EquivalenceTest` class and executes them through the JUnit Platform console
+launcher, then writes `junit.json` and refreshes `java.junit` in the evidence
+pack. A javac error, any failure or error, zero executed tests, or a parity
+program with no executed suite makes the command exit non-zero.
+
+The wheel ships neither a JDK nor the launcher, and the CLI never downloads one.
+Install JDK 21 (`javac` and `java` on `JAVA_HOME` or `PATH`) and fetch the pinned
+standalone launcher once on a connected machine:
+
+```bash
+curl -fL -o junit-platform-console-standalone-1.10.2.jar \
+  https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/1.10.2/junit-platform-console-standalone-1.10.2.jar
+sha256sum junit-platform-console-standalone-1.10.2.jar
+# a1de557821293ce903c213c694165fff532cf92081bac4238b9e05b35f04f43f
+```
+
+Pass that file with `--junit-jar`, or set `XRAY_JUNIT_JAR`. Without either, the
+gate also checks `$JAVA_HOME/lib` and `./build/tools` (where
+`build/post_verify.py` caches it). For an air-gapped estate, carry the verified
+jar across with the wheel; the gate makes no network call. A missing launcher or
+JDK reports `mode: "unavailable"` and exits non-zero, never a pass.
+`scripts/e2e.py` runs the same gate and stops with the download command above
+when the launcher is absent.
+
+**Supply chain.** Runtime and development dependencies are exact pins in
+`pyproject.toml`. `requirements.lock` is a universal, SHA-256-hashed resolution
+(including the `dev` and `mcp` extras) that CI installs with
+`pip install --require-hashes`; `sbom.json` is the matching CycloneDX 1.6
+inventory, with a hash for every component. Regenerate both from a connected
+build host:
+
+```bash
+uv pip compile pyproject.toml --extra dev --extra mcp --universal \
+  --generate-hashes --output-file requirements.lock
+cyclonedx-py requirements requirements.lock --pyproject pyproject.toml \
+  --output-reproducible --of JSON -o sbom.json --validate
+```
+
+The committed artifacts are the offline verification inputs: the lock proves
+the exact package set and hashes, and the SBOM names each component and its
+SHA-256 distribution hashes. Neither is downloaded by the appliance at runtime.
+
+**Serve and MCP.** `xray serve --snapshot ... [--java ...] [--token ...]` binds
+`127.0.0.1` only. `XRAY_API_TOKEN` is the default token source; when set, every
+`/api/*` route except `/api/health` requires `Authorization: Bearer <token>`.
+`xray-mcp` exposes `analyze_cobol_module`, `extract_business_rules`,
+`generate_equivalence_tests` and `refactor_to_spring_boot`, all rooted at one
+workspace.
+
 ---
+
+> **Implementation status.** Tasks 0–14 preserve the original TDD roadmap for
+> traceability. Sections marked *implemented*, the **Implemented architecture
+> (Step 5)** section above, and the current tests override plan-time signatures
+> or snippets where they differ.
+>
+> **Historical roadmap only.** The task bodies below are not the current layout.
+> In particular, `src/xray/commands/*`, `scripts/bootstrap_toolchain.sh` and
+> `tests/test_env.py` were plan-time scaffolding and are not shipped; the current
+> entry point is `src/xray/cli.py` over `src/xray/pipeline.py`.
 
 ## Dependency order
 
@@ -143,10 +245,6 @@ def test_java_21_is_project_local():
 def test_maven_is_project_local():
     assert (ROOT / ".tools/maven/bin/mvn").exists()
 
-def test_antlr_jar_version_matches_runtime():
-    from importlib.metadata import version
-    assert version("antlr4-python3-runtime") == "4.13.2"
-
 def test_cli_is_importable():
     from xray.cli import main
     assert main([]) == 2  # no subcommand -> usage error
@@ -164,20 +262,18 @@ Expected: FAIL — `.tools/jdk/bin/java` missing.
 ```
 JDK_MAJOR=21
 MAVEN_VERSION=3.9.9
-ANTLR_VERSION=4.13.2
 ```
 
 `scripts/bootstrap_toolchain.sh` downloads, verifies and unpacks into `.tools/`:
-`https://api.adoptium.net/v3/binary/latest/${JDK_MAJOR}/ga/windows/x64/jdk/hotspot/normal/eclipse`,
-`https://dlcdn.apache.org/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.zip`,
-`https://www.antlr.org/download/antlr-${ANTLR_VERSION}-complete.jar`. It must be idempotent, must print `toolchain: ok jdk=<x> maven=<y> antlr=<z>` as its last line, and must never touch `%JAVA_HOME%`, PATH, or any system location.
+`https://api.adoptium.net/v3/binary/latest/${JDK_MAJOR}/ga/windows/x64/jdk/hotspot/normal/eclipse`
+and `https://dlcdn.apache.org/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.zip`. It must be idempotent, must print `toolchain: ok jdk=<x> maven=<y>` as its last line, and must never touch `%JAVA_HOME%`, PATH, or any system location.
 
 `src/xray/cli.py` builds an `argparse` parser, imports every module in `xray.commands`, and registers each `COMMAND`. With no subcommand it prints usage and returns `2`.
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `bash scripts/bootstrap_toolchain.sh && python -m pytest tests/test_env.py -v`
-Expected: `4 passed`; script's last line `toolchain: ok`.
+Expected: `3 passed`; script's last line `toolchain: ok`.
 
 - [ ] **Step 5: Commit**
 
@@ -187,7 +283,7 @@ git add pyproject.toml .gitignore scripts src tests
 git commit -m "chore: project skeleton and pinned local toolchain"
 ```
 
-**Acceptance:** all four tests pass on a clean clone after `bootstrap_toolchain.sh`; `.tools/`, `build/`, `__pycache__/` and `.venv/` are gitignored; no system PATH change.
+**Acceptance:** all three tests pass on a clean clone after `bootstrap_toolchain.sh`; `.tools/`, `build/`, `__pycache__/` and `.venv/` are gitignored; no system PATH change.
 
 ---
 
@@ -238,7 +334,7 @@ Expected: FAIL — `fixtures/carddemo/manifest.json` missing.
 
 Copy the batch programs and their copybooks verbatim from AWS CardDemo (Apache-2.0); do not edit COBOL source — edits destroy the "real code" premise. `NOTICE.md` records upstream repo, commit SHA, licence, and what each file exercises. Generate `manifest.json` with sha256 per file.
 
-Add `fixtures/carddemo/expected/interest_cases.csv` with **hand-authored** cases whose arithmetic is written out longhand in a comment column (e.g. `1000.00 @ 5.25% for 30 days = 4.31506849 -> 4.31 truncated`). These are Tier A: independent of our interpreter by construction.
+Add `fixtures/carddemo/expected/parity_vectors.csv` with **hand-authored** cases whose arithmetic is written out longhand in a comment column (e.g. `1000.00 @ 5.25% for 30 days = 4.31506849 -> 4.31 truncated`). These are Tier A: independent of our interpreter by construction.
 
 `scripts/run_gnucobol_oracle.sh` is Tier B: it compiles the vendored program with GnuCOBOL in a container and emits `expected/tier_b/<program>.json`. It must exit `0` with `oracle: skipped (docker not found)` when no container runtime exists, so the pipeline never fails on a missing optional oracle, and must stamp `oracle: "gnucobol"` in any output it does produce.
 
@@ -333,11 +429,10 @@ git commit -m "feat: fixed-format preprocessor with recursive COPY/REPLACING"
 
 ---
 
-### Task 3 — ANTLR4 subset grammar, parser, and unsupported-construct report
+### Task 3 — Hand-written fixed-format parser and unsupported-construct report
 
 **Files:**
-- Create: `grammar/CobolSubset.g4`, `src/xray/cobol/parser.py`, `src/xray/cobol/ast_nodes.py`
-- Create: `src/xray/commands/parse.py`
+- Create: `src/xray/cobol/parser.py`, `src/xray/cobol/ast_nodes.py`
 - Test: `tests/cobol/test_parser.py`
 
 **Interfaces:**
@@ -387,27 +482,25 @@ def test_cics_construct_is_reported_not_swallowed():
 Run: `python -m pytest tests/cobol/test_parser.py -v`
 Expected: FAIL — grammar/parser missing.
 
-- [ ] **Step 3: Write the grammar and parser driver**
+- [ ] **Step 3: Write the parser and unsupported-construct report**
 
-`grammar/CobolSubset.g4` covers: `IDENTIFICATION/ENVIRONMENT/DATA/PROCEDURE DIVISION`; level numbers `01–88`; `PIC` with `9 A X S V P` plus `USAGE {DISPLAY|COMP|COMP-3|COMP-1|COMP-2}`; `OCCURS n TIMES`, `REDEFINES`, `88` condition names; statements `MOVE`, `MOVE CORRESPONDING`, `COMPUTE ... [ROUNDED] [ON SIZE ERROR]`, `ADD/SUBTRACT/MULTIPLY/DIVIDE [GIVING] [ROUNDED]`, `IF/ELSE/END-IF`, `EVALUATE/WHEN`, `PERFORM [THRU] ... [TIMES|UNTIL]`, `GO TO`, `CALL`, `OPEN/CLOSE/READ/WRITE/REWRITE`, `ACCEPT/DISPLAY`, `INITIALIZE`, `STRING/UNSTRING`, `INSPECT`, `STOP RUN`, `EXIT`. `EXEC SQL ... END-EXEC` and `EXEC CICS ... END-EXEC` are lexer tokens captured whole.
+`parser.py` covers: `IDENTIFICATION/ENVIRONMENT/DATA/PROCEDURE DIVISION`; level numbers `01–88`; `PIC` with `9 A X S V P` plus `USAGE {DISPLAY|COMP|COMP-3|COMP-1|COMP-2}`; `OCCURS n TIMES`, `REDEFINES`, `88` condition names; statements `MOVE`, `MOVE CORRESPONDING`, `COMPUTE ... [ROUNDED] [ON SIZE ERROR]`, `ADD/SUBTRACT/MULTIPLY/DIVIDE [GIVING] [ROUNDED]`, `IF/ELSE/END-IF`, `EVALUATE/WHEN`, `PERFORM [THRU] ... [TIMES|UNTIL]`, `GO TO`, `CALL`, `OPEN/CLOSE/READ/WRITE/REWRITE`, `ACCEPT/DISPLAY`, `INITIALIZE`, `STRING/UNSTRING`, `INSPECT`, `STOP RUN`, `EXIT`. `EXEC SQL ... END-EXEC` and `EXEC CICS ... END-EXEC` are lexer tokens captured whole.
 
-Generate: `bash scripts/gen_parser.sh` → `$JAVA_HOME/bin/java -jar .tools/antlr-4.13.2-complete.jar -Dlanguage=Python3 -visitor -o src/xray/cobol/gen grammar/CobolSubset.g4`. Commit the generated parser (air-gapped builds must not need the ANTLR jar).
-
-`parser.py` walks the parse tree into `ast_nodes.py` dataclasses. Unknown `EXEC` blocks become `UnsupportedConstruct(kind="CICS"|"SQL"|"IMS", ...)`. A syntax error raises `CobolSyntaxError(file, line, offending_text)` — never a partial `Program`.
+`parser.py` is the shipped hand-written fixed-format parser: it tokenizes statement boundaries and period terminators directly, then builds `ast_nodes.py` dataclasses. There is no generated grammar and no ANTLR runtime. Unknown `EXEC` blocks become `UnsupportedConstruct(kind="CICS"|"SQL"|"IMS", ...)`. A syntax error raises `CobolSyntaxError(file, line, offending_text)` — never a partial `Program`.
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `bash scripts/gen_parser.sh && python -m pytest tests/cobol/test_parser.py -v`
+Run: `python -m pytest tests/cobol/test_parser.py -v`
 Expected: `4 passed`.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add grammar src/xray/cobol tests/cobol scripts/gen_parser.sh
-git commit -m "feat: ANTLR4 COBOL subset parser with explicit unsupported-construct reporting"
+git add src/xray/cobol tests/cobol
+git commit -m "feat: hand-written COBOL parser with explicit unsupported-construct reporting"
 ```
 
-**Acceptance:** all four tests pass; every one of the 12 grammar statements parses; a deliberately corrupt file raises `CobolSyntaxError` with a line number.
+**Acceptance:** all four tests pass; the supported statement families parse; a deliberately corrupt file raises `CobolSyntaxError` with a line number.
 
 ---
 
@@ -668,14 +761,13 @@ git commit -m "feat: bit-exact IR interpreter with COBOL rounding semantics"
 - Create: `src/xray/commands/analyze.py`
 - Test: `tests/graph/test_build.py`
 
-**Interfaces:**
-- Consumes: `IrProgram` (Task 5), `Program` (Task 3).
+**Interfaces (implemented):**
+- Consumes: `Program` + `IrProgram` pairs (Task 5), the source root, and JCL.
 - Produces:
-  - `@dataclass Edge: src: str; dst: str; kind: Literal["CALL","PERFORM","READ","WRITE","SQL_TABLE","JCL_STEP"]; file: str; line: int`
-  - `@dataclass DependencyGraph: nodes: list[str]; edges: list[Edge]`
-  - `build_graph(programs: list[IrProgram], jcl: list[Path]) -> DependencyGraph`
-  - `write_snapshot(graph, rules, dead, out: Path) -> str` returning `snapshot_sha256`
-  - Snapshot on disk: `snapshot.json`, `graph.db`, `SHA256`
+  - `build_graph(root: Path, programs: list[tuple[Program, IrProgram]]) -> dict` with sorted `nodes`, `edges`, and `dead` findings.
+  - `write_graph_db(path: Path, snapshot: dict, programs: list[tuple[Program, IrProgram]]) -> Path`.
+  - `canonical_manifest(root: Path) -> dict`; `manifest_digest(manifest) -> str`.
+  - Snapshot artifacts: `snapshot.json`, `SHA256`, `graph.db`, `evidence.json`, `evidence.json.sha256`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -719,7 +811,7 @@ Expected: FAIL — `xray.graph.build` missing.
 
 `build_graph` emits a `PERFORM` edge per `Perform`, `CALL` per `Call`, `READ`/`WRITE` per file statement with the DD name resolved from the `FILE-CONTROL` paragraph, `SQL_TABLE` per `EXEC SQL` table reference (regex `FROM|INTO|UPDATE|JOIN\s+([A-Z0-9_.]+)`), and `JCL_STEP` from parsed `EXEC PGM=` cards in the JCL. Deduplicate on `(src, dst, kind)` and sort by `(src, dst, kind, file, line)` for determinism.
 
-`write_snapshot` writes `snapshot.json` (graph + rules + dead + coverage + tool versions), `graph.db` (SQLite tables `node`, `edge`, `rule`, `dead`, with indexes on `edge.src`, `edge.dst`), and a `SHA256` file over the first two, computed with sorted keys and no timestamps.
+`pipeline.analyze` is the current writer. It scans `cobol/*.cbl` once, lowers each program, builds the graph and dead findings, and computes the canonical manifest. `snapshot.json` carries programs (rules and unsupported constructs), graph nodes/edges, dead code, coverage, parity rows, the manifest and its digest. `SHA256` is the canonical manifest digest, so the same tree at another absolute path yields the same value. `graph.db` contains seven tables — `programs`, `nodes`, `edges`, `paragraphs`, `paragraph_edges`, `dead`, `rules` — with indexes for edge and rule lookups; it is written from the already-parsed IR, never by re-reading COBOL files per program.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -733,7 +825,7 @@ git add src/xray/graph tests/graph src/xray/commands/analyze.py
 git commit -m "feat: dependency graph and content-hashed snapshot artifact"
 ```
 
-**Acceptance:** two runs over identical inputs produce identical `SHA256`; every edge carries `file:line`; SQLite opens with `sqlite3 build/snap/graph.db ".tables"` showing all four tables.
+**Acceptance:** two runs and two checkout locations produce identical `SHA256`; every dead finding carries `file:line`; `sqlite3 build/snap/graph.db ".tables"` shows all seven tables; the graph directory is scanned once per analyze run.
 
 ---
 
@@ -898,12 +990,12 @@ git commit -m "feat: corpus loader and exact JUnit 5 equivalence emitter"
 - Create: `src/xray/harness/diff.py`, `src/xray/harness/evidence.py`
 - Test: `tests/harness/test_diff.py`, `tests/harness/test_evidence.py`
 
-**Interfaces:**
-- Consumes: `Case` (Task 9), snapshot `SHA256` (Task 7).
+**Interfaces (implemented):**
+- Consumes: the completed snapshot and, after generation, the emitted Java directory.
 - Produces:
-  - `@dataclass Delta: case_id: str; field: str; expected: str; actual: str; delta: str`
-  - `compare(expected: dict[str, Decimal], actual: dict[str, Decimal], case_id: str) -> list[Delta]`
-  - `write_evidence(snapshot_sha: str, cases_run: int, deltas: list[Delta], coverage: dict, out: Path) -> Path`
+  - `build_evidence(root: Path, snapshot: dict, java_dir: Path | None = None) -> dict`.
+  - `write_evidence(snapshot_dir: Path, evidence: dict) -> Path` writing `evidence.json` and `evidence.json.sha256`.
+  - The pack contains the canonical digest and manifest, per-program coverage, every rule with `file:line`, the parity matrix, graph counts, Java file hashes and the compiler report.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -931,7 +1023,7 @@ Expected: FAIL — missing module.
 
 - [ ] **Step 3: Implement**
 
-`compare` normalizes with `Decimal.normalize()` before equality so `1.00 == 1.0`; emits `delta = str(actual - expected)`. `write_evidence` writes `evidence.json` with `snapshot_sha256`, `cases_run`, `deltas`, `fields_compared`, `coverage`, `tool_versions`, and `created_utc`; prints `evidence: <path> sha256=<hex>` as its last line.
+`pipeline.analyze` writes an analyze-only pack; `pipeline.generate` refreshes it with emitted Java hashes and the `compile_gate` verdict (`javac` when available, `javalang` otherwise). Evidence is serialised with sorted keys, excludes the absolute root and contains no timestamp, so identical repositories produce byte-identical `evidence.json`. The `.sha256` file is the digest of the exact JSON bytes.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -945,7 +1037,7 @@ git add src/xray/harness tests/harness
 git commit -m "feat: field-level delta engine and hashed evidence pack"
 ```
 
-**Acceptance:** delta strings are exact decimal strings (never `float` repr); evidence includes the snapshot hash; two runs over identical inputs produce identical evidence except `created_utc`.
+**Acceptance:** delta strings are exact decimal strings (never `float` repr); evidence includes the snapshot hash; two runs over identical inputs produce byte-identical evidence (there is no timestamp).
 
 ---
 
@@ -1094,15 +1186,15 @@ git commit -m "feat: optional local LLM gateway with arithmetic-proposal guardra
 
 ### Task 13 — X-Ray dashboard (air-gapped, no CDN)
 
-**Files:**
-- Create: `src/xray/api/app.py`, `src/xray/api/templates/{index,program,graph}.html`
-- Create: `src/xray/api/static/app.css`, `src/xray/api/static/graph.js`, `src/xray/api/static/vendor/cytoscape.min.js` (vendored, pinned)
-- Create: `src/xray/commands/serve.py`
-- Test: `tests/api/test_app.py`
+**Files (implemented):**
+- `src/xray/api/app.py`, `src/xray/api/templates/index.html`
+- `src/xray/api/static/{app.css,app.js,graph.js}`, `static/fonts/*.woff2`, `static/vendor/cytoscape.min.js` (vendored, pinned)
+- `src/xray/cli.py` (`xray serve`)
+- Tests: `tests/api/test_app.py`, `tests/api/test_auth.py`, `tests/api/test_evidence_api.py`
 
 **Interfaces:**
-- Consumes: snapshot directory with `graph.db` + `snapshot.json` (Task 7/8).
-- Produces: `create_app(snapshot_dir: Path) -> FastAPI`; routes `GET /`, `GET /program/{name}`, `GET /api/graph`, `GET /api/programs`, `GET /api/dead`, `GET /api/rules`, `GET /healthz`.
+- Consumes: snapshot directory with `snapshot.json` + `evidence.json` (Task 7/8/10).
+- Produces: `create_app(snapshot_dir: Path, java_dir: Path | None = None, token: str | None = None) -> FastAPI`; routes `GET /`, `GET /healthz`, `GET /api/health`, `GET /api/overview`, `GET /api/graph`, `GET /api/equivalence`, `GET /api/evidence`, `GET /api/evidence.sha256`, `GET /api/dead`, `GET /api/rules`, `GET /api/programs`, `GET /api/programs/{name}`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1130,8 +1222,10 @@ def test_no_external_urls_anywhere_in_shipped_assets():
         text = f.read_text(errors="ignore")
         assert not re.search(r"https?://(?!127\.0\.0\.1|localhost)", text), f.name
 
-def test_healthz():
-    assert TestClient(create_app(SNAP)).get("/healthz").json() == {"status": "ok"}
+def test_health_endpoints():
+    client = TestClient(create_app(SNAP))
+    assert client.get("/api/health").json() == {"status": "ok"}
+    assert client.get("/healthz").json() == {"status": "ok"}
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -1141,7 +1235,7 @@ Expected: FAIL — missing module / snapshot.
 
 - [ ] **Step 3: Implement**
 
-FastAPI reads `graph.db` read-only (`file:...?mode=ro`). `/api/graph` returns `{"nodes":[{"id","kind","loc"}],"edges":[{"src","dst","kind"}]}` capped at 5,000 nodes with `"truncated": true` beyond that. Templates are Jinja2, no external assets, Cytoscape loaded from `static/vendor/`. The graph page renders a legend and a node click-through to `/program/{name}`. CSS is hand-written, dark, high-contrast — no framework.
+The API loads `snapshot.json` once at startup; `graph.db` is the SQL inspection artifact and is not queried by the request path. `/api/graph` returns the snapshot shape `{"nodes":[{"id","label","kind","dead","meta"}],"edges":[{"source","target","kind"}],"dead":[...]}`. The dashboard is a single Jinja page with graph, rule-inspector and parity tabs; no external assets are fetched, and Cytoscape is served from `static/vendor/`. Every `/api/*` response carries `Cache-Control: no-store`. If `create_app(..., token=...)` is configured (or `XRAY_API_TOKEN` / `xray serve --token`), all API routes except `/api/health` require `Authorization: Bearer <token>`; the browser stores a prompted token in `sessionStorage`, never in the page or history. The shipped HTML, JS, CSS, fonts and vendor assets are included in the wheel by `[tool.setuptools.package-data]`.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -1155,19 +1249,19 @@ git add src/xray/api tests/api src/xray/commands/serve.py
 git commit -m "feat: air-gapped X-Ray dashboard with vendored graph assets"
 ```
 
-**Acceptance:** the external-URL test passes over every shipped asset; `/api/graph` truncates explicitly rather than hanging; `uvicorn` binds `127.0.0.1` only.
+**Acceptance:** the external-URL test passes over every shipped asset; `uvicorn` binds `127.0.0.1` only; `/api/health` answers without a token; protected routes return `401` without the bearer token; every API response is `no-store`; a built wheel serves `/`, `/static/app.css`, `/static/app.js`, the vendored graph and `/api/evidence` from the installed package.
 
 ---
 
 ### Task 14 — End-to-end acceptance on one CardDemo slice
 
-**Files:**
-- Create: `tests/e2e/test_pipeline.py`, `scripts/e2e.sh`
-- Modify: `README.md` (run instructions only)
+**Files (implemented):**
+- `scripts/e2e.py` (pipeline acceptance), `scripts/e2e_browser.py` (dashboard acceptance)
+- `tests/snapshot/`, `tests/graph/`, `tests/evidence/`, `tests/api/`
 
 **Interfaces:**
 - Consumes: everything.
-- Produces: `build/snap/` snapshot, `build/java/` Maven project, `build/evidence.json`.
+- Produces: `build/snap/` snapshot, `build/java/` Maven project, `build/snap/evidence.json` + `.sha256`, `build/snap/graph.db`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1204,24 +1298,33 @@ Expected: FAIL — pipeline incomplete.
 
 - [ ] **Step 3: Wire the commands**
 
-`analyze` runs preprocess → parse → lower → graph → rules → dead → snapshot. `harness emit` writes the scaffold, service, test class and CSV. `scripts/e2e.sh` runs analyze, harness emit, `mvn -q -f build/java/pom.xml test`, then `python -m xray serve --snapshot build/snap --port 8000` in the background and curls `/healthz`.
+`analyze` runs preprocess → parse → lower → graph → rules → dead → canonical manifest → `snapshot.json` + `SHA256` + `graph.db` + evidence. `harness emit` writes the JUnit 5 suites from the vectors embedded in the snapshot; `harness verify` compiles the services with both suites, executes them through the JUnit Platform console launcher and records the measured counts in evidence; `generate` replays the embedded IR to write the Spring services and refresh evidence with Java hashes and the compiler verdict. `scripts/e2e.py` runs those commands (including `harness verify`), verifies reproducibility and the evidence digest, then `scripts/e2e_browser.py` exercises the server against `/api/health` and the dashboard.
 
 - [ ] **Step 4: Run the full verification**
 
 ```bash
-bash scripts/e2e.sh
+python scripts/e2e.py
+# with the dashboard running:
+python scripts/e2e_browser.py
 ```
 
-Expected, in order: `snapshot: build/snap sha256=<40 hex>`; `evidence: build/evidence.json`; Maven `BUILD SUCCESS` with the equivalence test green; `{"status":"ok"}`; `e2e: ok`.
+Requires JDK 21 and the JUnit console launcher (`XRAY_JUNIT_JAR`); see the
+JUnit gate paragraph above for the pinned download.
+
+Expected, in order: `snapshot: build/snap sha256=<64 hex>`; `programs: 3`;
+`junit: mode=junit ok=True tests=10 failures=0 errors=0`; `suites: CBACT04C,
+CBTRN02C`; `e2e: ok ... junit=10/10 suites=CBACT04C, CBTRN02C`; the evidence
+digest matches `evidence.json`; the Java compile report is `ok`; and the browser
+check sees 10 parity vectors across 3 fields.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add tests/e2e scripts/e2e.sh README.md
-git commit -m "test: end-to-end pipeline acceptance on CardDemo interest slice"
+git add scripts/e2e.py scripts/e2e_browser.py tests/snapshot tests/graph tests/evidence tests/api
+git commit -m "test: end-to-end pipeline and dashboard acceptance on CardDemo"
 ```
 
-**Acceptance:** all five modules exercised in one command; `SHA256` identical across two runs; Maven test green; dashboard answers `200` with a non-empty graph.
+**Acceptance:** the pipeline and dashboard checks pass; `SHA256` is identical across two runs; the Java compile gate is green; `/api/health` and the graph return `200`.
 
 ---
 
@@ -1231,7 +1334,7 @@ git commit -m "test: end-to-end pipeline acceptance on CardDemo interest slice"
 
 **Gaps deliberately left open, with owners:** real-LPAR capture (no Task — requires customer environment; T1 Tier B substitutes GnuCOBOL via Docker and is marked optional); Maven Central offline seeding (deployment concern, not MVP code); `--full` COBOL grammar beyond the 12 statements (T3 acceptance bounds it).
 
-**Type consistency checked:** `PicType(digits, scale, signed, usage)` used identically in T4/T5/T6/T11; `Case(id, inputs, expected, source)` in T9/T10; `Delta(case_id, field, expected, actual, delta)` in T10 only; `emit_service(program, rules, out, gateway=None)` in T11/T12/T14; `write_snapshot(...)` returns the same hash string consumed by T10 and T14.
+**Type consistency checked:** `PicType(digits, scale, signed, usage)` used identically in T4/T5/T6/T11; `Case(id, inputs, expected, source)` in T9/T10; `Delta(case_id, field, expected, actual, delta)` in T10 only; `emit_service(program, rules, out, gateway=None)` in T11/T12/T14; `canonical_manifest`/`manifest_digest` produce the digest consumed by `snapshot.json`, `SHA256` and `evidence.json`.
 
 **Review Focus tests placed:** fixed-format truncation → T2 `test_column_73_and_beyond_is_dropped`; `COMP-3` sign nibble → T4 `test_negative_sign_nibble_is_d`; missing `ROUNDED` truncation → T6 `test_default_is_truncation_toward_zero`; nested `COPY REPLACING` → T2 `test_copy_replacing_is_expanded`; EBCDIC collation/overpunch → T4 `test_zoned_decimal_negative_overpunch`, with T10 `test_equal_sets_produce_no_deltas` guarding phantom deltas caused by scale-only differences.
 
@@ -1246,4 +1349,4 @@ git commit -m "test: end-to-end pipeline acceptance on CardDemo interest slice"
 
 ## Out of scope (do not build)
 
-CICS/IMS, online transaction capture, multi-dialect source, a general SQL parser, auth/multi-tenancy, licence enforcement, Helm/OCI packaging, telemetry, a React build step, Neo4j, a second graph store, fine-tuning a model.
+CICS/IMS, online transaction capture, multi-dialect source, a general SQL parser, multi-tenant or remote auth, licence enforcement, Helm/OCI packaging, telemetry, a React build step, Neo4j, a second graph store, fine-tuning a model. A local optional bearer token for the single-user dashboard is implemented.

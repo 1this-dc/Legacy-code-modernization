@@ -14,6 +14,12 @@ def test_manifest_hashes_match():
         assert digest == entry["sha256"], entry["path"]
 
 
+def test_authoritative_parity_vectors_are_manifested():
+    manifest = json.loads((FX / "manifest.json").read_text(encoding="utf-8"))
+    paths = {entry["path"] for entry in manifest["files"]}
+    assert "expected/parity_vectors.csv" in paths
+
+
 def test_money_fixture_declares_packed_decimal_and_rounding():
     source = (FX / "cobol/CBACT04C.cbl").read_text(encoding="utf-8")
     assert "COMP-3" in source

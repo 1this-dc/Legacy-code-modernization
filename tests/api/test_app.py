@@ -1,5 +1,6 @@
 import json
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -37,10 +38,13 @@ def test_unreachable_program_is_flagged_dead(built):
 
 def test_equivalence_reports_full_agreement(built):
     data = built.get("/api/equivalence").json()
-    assert data["total"] == 4
-    assert data["passed"] == 4
+    assert data["total"] == 10
+    assert data["passed"] == 10
+    assert data["cases_run"] == 6
     assert data["percent"] == 100.0
-    assert all(row["status"] == "pass" and row["delta"] == "0.00" for row in data["rows"])
+    assert data["fields_compared"] == 3
+    assert {row["program"] for row in data["rows"]} == {"CBACT04C", "CBTRN02C"}
+    assert all(row["status"] == "pass" and Decimal(row["delta"]) == 0 for row in data["rows"])
 
 
 def test_program_detail_exposes_cobol_rules_and_java(built):
@@ -60,6 +64,13 @@ def test_overview_matches_snapshot(built):
 
 def test_unknown_program_is_404(built):
     assert built.get("/api/programs/NOPE").status_code == 404
+
+
+def test_health_endpoints_answer_without_auth(built):
+    for path in ("/api/health", "/healthz"):
+        response = built.get(path)
+        assert response.status_code == 200
+        assert response.json() == {"status": "ok"}
 
 
 def test_shipped_assets_reference_no_external_origin():

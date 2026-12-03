@@ -17,12 +17,8 @@
       "sha256": "990fefcfe9a108681ec554b3181e307a0115a0f6a88e1b29ea42b80d9c1df340"
     },
     {
-      "path": "data/cbact04c_inputs.csv",
-      "sha256": "b047de0b98aea67ffd3059de297edd5535108aa338b16c9cfd54087a3052557f"
-    },
-    {
-      "path": "expected/interest_expected.csv",
-      "sha256": "e525d6f232e0981fc06592e3ce7200a97f48d98d00cf7385633a5b55e4a0e005"
+      "path": "expected/parity_vectors.csv",
+      "sha256": "4d323f8b3d85731ac3b30600647262ca4b2d3cbbe97840a40d20704c4b3241bb"
     },
     {
       "path": "jcl/CBACT04C.jcl",

@@ -16,6 +16,17 @@ def _lower_block(stmts: list[Stmt]) -> IrBlock:
         if stmt.kind == "READ":
             args["at_end"] = _lower_block(stmt.data.get("at_end", []))
             args["not_at_end"] = _lower_block(stmt.data.get("not_at_end", []))
+        if stmt.kind == "IF":
+            args["then"] = _lower_block(stmt.data.get("then", []))
+            args["else"] = _lower_block(stmt.data.get("else", []))
+        if stmt.kind == "EVALUATE":
+            args["whens"] = [
+                {
+                    "test": when.get("test"),
+                    "body": _lower_block(when.get("body", [])),
+                }
+                for when in stmt.data.get("whens", [])
+            ]
         if stmt.kind == "ARITH" and stmt.data.get("target"):
             args["rounded"] = stmt.rounded
         block.append(IrInstr(stmt.kind, stmt.line, args))

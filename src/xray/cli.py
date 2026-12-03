@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -18,9 +19,14 @@ def main(argv: list[str] | None = None) -> int:
     analyze.add_argument("--out", required=True)
 
     harness = sub.add_parser("harness", help="emit equivalence tests")
-    harness.add_argument("action", choices=["emit"])
+    harness.add_argument("action", choices=["emit", "verify"],
+                         help="emit the suites, or execute them with JUnit")
     harness.add_argument("--snapshot", required=True)
-    harness.add_argument("--out", required=True)
+    harness.add_argument("--out", help="destination for emitted tests (emit)")
+    harness.add_argument("--java", help="directory holding the emitted services (verify)")
+    harness.add_argument("--tests", help="directory holding the emitted suites (verify)")
+    harness.add_argument("--junit-jar", default=None,
+                         help="JUnit console launcher (default: XRAY_JUNIT_JAR or build/tools)")
 
     generate = sub.add_parser("generate", help="emit Spring Boot services")
     generate.add_argument("--snapshot", required=True)
@@ -31,6 +37,11 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--snapshot", required=True)
     serve.add_argument("--java", default=None)
     serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument(
+        "--token",
+        default=os.environ.get("XRAY_API_TOKEN") or None,
+        help="require this bearer token on /api/* (default: XRAY_API_TOKEN)",
+    )
 
     args = parser.parse_args(argv)
     if args.command is None:
@@ -44,10 +55,26 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "harness":
-        written = pipeline.harness_emit(Path(args.snapshot), Path(args.out))
-        for path in written:
-            print(f"test: {path}")
-        return 0
+        if args.action == "emit":
+            if not args.out:
+                parser.error("harness emit requires --out")
+            written = pipeline.harness_emit(Path(args.snapshot), Path(args.out))
+            for path in written:
+                print(f"test: {path}")
+            return 0
+
+        if not (args.java and args.tests):
+            parser.error("harness verify requires --java and --tests")
+        report = pipeline.junit_gate(
+            Path(args.snapshot), Path(args.java), Path(args.tests), jar=args.junit_jar
+        )
+        print(f"junit: mode={report['mode']} ok={report['ok']} tests={report['tests']} "
+              f"failures={report['failures']} errors={report['errors']}")
+        print(f"suites: {', '.join(report['programs_executed']) or '-'}")
+        print(report["detail"])
+        if report["output"]:
+            print(report["output"].strip())
+        return 0 if report["ok"] else 1
 
     if args.command == "generate":
         written = pipeline.generate(Path(args.snapshot), Path(args.out), gateway=None)
@@ -61,7 +88,9 @@ def main(argv: list[str] | None = None) -> int:
         from xray.api.app import create_app
 
         application = create_app(
-            Path(args.snapshot), Path(args.java) if args.java else None
+            Path(args.snapshot),
+            Path(args.java) if args.java else None,
+            token=args.token or None,
         )
         uvicorn.run(
             application,

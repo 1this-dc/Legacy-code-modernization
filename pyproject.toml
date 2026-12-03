@@ -3,21 +3,41 @@ name = "cobol-xray"
 version = "0.1.0"
 description = "Legacy COBOL X-Ray, equivalence harness and deterministic Java emitter"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "fastapi==0.165.0",
+    "uvicorn==0.52.4",
+    "jinja2==3.1.6",
+    "javalang==0.13.0",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "javalang>=0.13", "mcp>=1.2,<2"]
-mcp = ["mcp>=1.2,<2"]
+dev = [
+    "httpx==0.28.1",
+    "mcp==1.30.0",
+    "playwright==1.65.2",
+    "pytest==9.2.0",
+]
+mcp = ["mcp==1.30.0"]
 
 [project.scripts]
+xray = "xray.cli:main"
 xray-mcp = "xray.mcp.__main__:main"
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"xray.api" = [
+    "templates/*.html",
+    "static/*.css",
+    "static/*.js",
+    "static/fonts/*.woff2",
+    "static/vendor/*.js",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

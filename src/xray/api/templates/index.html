@@ -17,6 +17,10 @@
         </div>
         <div class="flex items-center gap-5">
           <span id="snapshot-hash" class="font-mono text-[11px] text-muted">sha256 ·</span>
+          <a id="export-evidence" href="/api/evidence?download=1" download="evidence.json"
+             class="border border-rule px-2.5 py-1 font-mono text-[11px] text-muted hover:text-ink">
+            Export audit evidence
+          </a>
           <button id="theme-toggle" type="button"
                   class="border border-rule px-2.5 py-1 font-mono text-[11px] text-muted hover:text-ink">
             Contrast
@@ -130,7 +134,9 @@
               <table class="w-full text-left text-sm">
                 <thead class="border-b border-rule font-mono text-[11px] text-muted">
                   <tr>
+                    <th class="py-2 pr-4 font-normal">Program</th>
                     <th class="py-2 pr-4 font-normal">Case</th>
+                    <th class="py-2 pr-4 font-normal">Field</th>
                     <th class="py-2 pr-4 font-normal">Input</th>
                     <th class="py-2 pr-4 text-right font-normal">Expected</th>
                     <th class="py-2 pr-4 text-right font-normal">Actual</th>
