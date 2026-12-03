@@ -1,0 +1,126 @@
+"""The generated Spring Boot project must pass a real offline Maven test run.
+
+The javac gate only proves that the service classes and JUnit sources parse. It
+does not resolve ``@Service``, does not build a test classpath and does not run
+Surefire. These tests require the emitted project to be a genuine Maven project
+whose dependencies are already in the local repository.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from xray import pipeline
+from xray.codegen.java_emitter import emit_service
+from xray.cobol.parser import parse_program
+from xray.graph.rules import extract_rules
+from xray.ir.lower import lower_program
+
+FX = Path(__file__).resolve().parents[2] / "fixtures/carddemo"
+
+
+def _emit(tmp_path: Path) -> Path:
+    program = lower_program(parse_program(FX / "cobol/CBACT04C.cbl", [FX / "copybooks"]))
+    bundle = emit_service(program, extract_rules(program), tmp_path / "project")
+    return bundle.root
+
+
+def test_emitted_project_has_real_spring_boot_maven_dependencies(tmp_path):
+    root = _emit(tmp_path)
+    pom = (root / "pom.xml").read_text(encoding="utf-8")
+
+    assert "spring-boot-starter" in pom
+    assert "junit-jupiter" in pom
+    assert "maven-surefire-plugin" in pom
+    assert "<maven.compiler.release>21</maven.compiler.release>" in pom
+
+    money = root / "src/main/java/com/acme/modernized/Money.java"
+    assert money.is_file(), "the Maven project must carry a BigDecimal utility"
+    source = money.read_text(encoding="utf-8")
+    assert "BigDecimal" in source
+    assert "RoundingMode" in source
+
+
+def test_maven_gate_runs_offline_and_executes_all_vectors(tmp_path):
+    from xray.codegen.maven_gate import find_maven, find_maven_repo
+
+    if find_maven() is None:
+        pytest.skip("Maven is not installed under build/tools or PATH")
+    if find_maven_repo() is None:
+        pytest.skip("offline Maven repository is not seeded")
+
+    snapshot = tmp_path / "snap"
+    project = tmp_path / "project"
+    pipeline.analyze(FX, snapshot)
+    pipeline.generate(snapshot, project)
+    pipeline.harness_emit(snapshot, project)
+
+    report = pipeline.maven_gate(snapshot, project)
+
+    assert report["mode"] == "maven", report
+    assert report["compiled"] is True, report
+    assert report["ok"] is True, report["output"]
+    assert report["tests"] == 10, report
+    assert report["passed"] == 10, report
+    assert report["failures"] == 0 and report["errors"] == 0, report
+    assert report["vector_counts"]["CBACT04C"] == {
+        "expected": 8,
+        "executed": 8,
+        "passed": 8,
+    }
+    assert report["vector_counts"]["CBTRN02C"] == {
+        "expected": 2,
+        "executed": 2,
+        "passed": 2,
+    }
+    assert "Tests run: 10, Failures: 0" in report["output"]
+    assert "BUILD SUCCESS" in report["output"]
+    assert "-o" in report["command"]
+    assert any(part.startswith("-Dmaven.repo.local=") for part in report["command"])
+
+    recorded = json.loads((snapshot / "junit.json").read_text(encoding="utf-8"))
+    assert recorded["mode"] == "maven"
+    assert recorded["tests"] == 10
+
+    evidence = json.loads((snapshot / "evidence.json").read_text(encoding="utf-8"))
+    assert evidence["java"]["compile"]["mode"] == "maven"
+    assert evidence["java"]["junit"]["mode"] == "maven"
+    assert evidence["equivalence"]["junit"]["tests"] == 10
+
+
+def test_maven_gate_runs_the_second_corpus_and_call_subprogram(tmp_path):
+    from xray.codegen.maven_gate import find_maven, find_maven_repo
+
+    if find_maven() is None:
+        pytest.skip("Maven is not installed under build/tools or PATH")
+    if find_maven_repo() is None:
+        pytest.skip("offline Maven repository is not seeded")
+
+    snapshot = tmp_path / "snap"
+    project = tmp_path / "project"
+    corpus = Path(__file__).resolve().parents[2] / "fixtures/loans"
+    pipeline.analyze(corpus, snapshot)
+    pipeline.generate(snapshot, project)
+    pipeline.harness_emit(snapshot, project)
+
+    report = pipeline.maven_gate(snapshot, project)
+
+    assert report["mode"] == "maven", report
+    assert report["ok"] is True, report["output"]
+    assert report["tests"] == 11, report
+    assert report["passed"] == 11, report
+    assert report["vector_counts"]["LNMAIN"] == {
+        "expected": 9,
+        "executed": 9,
+        "passed": 9,
+    }
+    assert report["vector_counts"]["LNINT"] == {
+        "expected": 2,
+        "executed": 2,
+        "passed": 2,
+    }
+    assert "Tests run: 11, Failures: 0" in report["output"]
+    assert "BUILD SUCCESS" in report["output"]

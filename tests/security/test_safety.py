@@ -152,7 +152,7 @@ def test_security_headers_are_present(client):
 
 def test_path_like_program_names_are_rejected(client):
     for name in ("..%2F..%2Fetc%2Fpasswd", "....//app", "%00"):
-        assert client.get(f"/api/programs/{name}").status_code == 404
+        assert client.get(f"/api/programs/{name}").status_code == 403
 
 
 def test_static_traversal_is_blocked(client):

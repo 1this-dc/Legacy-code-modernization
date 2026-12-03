@@ -12,6 +12,7 @@ import shutil
 from pathlib import Path
 
 from xray import pipeline
+from xray.snapshot_schema import SnapshotValidationError
 
 FX = Path(__file__).resolve().parents[2] / "fixtures/carddemo"
 
@@ -35,6 +36,9 @@ def test_snapshot_embeds_the_ir_and_the_parity_vectors(tmp_path):
         assert program["paragraphs"]
         assert program["entry"]
         assert program["globals"]
+    for program in data["programs"]:
+        assert program["source"]
+        assert "IDENTIFICATION DIVISION" in program["source"]
     assert data["equivalence"]["cases"]
     for case in data["equivalence"]["cases"]:
         assert case["program"] and case["case_id"]
@@ -73,7 +77,7 @@ def test_generate_reports_a_snapshot_without_embedded_ir(tmp_path):
 
     try:
         pipeline.generate(snapshot, tmp_path / "java")
-    except RuntimeError as error:
-        assert "embedded IR" in str(error)
-    else:  # pragma: no cover - the guard must fire
+    except SnapshotValidationError as error:
+        assert "ir" in str(error).lower()
+    else:  # pragma: no cover - the strict loader must fire
         raise AssertionError("generate accepted a snapshot without IR")

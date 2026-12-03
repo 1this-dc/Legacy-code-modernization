@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 
 from xray.api.app import create_app
 from xray import pipeline
+from xray.harness.evidence import build_evidence, write_evidence
+from xray.snapshot_schema import load_snapshot_document
 
 FX = Path(__file__).resolve().parents[2] / "fixtures/carddemo"
 
@@ -110,3 +112,47 @@ def test_dashboard_exposes_the_export_button(site):
     html = client.get("/").text
     assert 'id="export-evidence"' in html
     assert "/api/evidence?download=1" in html
+
+
+def test_equivalence_and_overview_use_signed_evidence_telemetry(tmp_path):
+    snapshot = tmp_path / "snap"
+    pipeline.analyze(FX, snapshot)
+    document = load_snapshot_document(snapshot)
+    telemetry = {
+        "mode": "junit",
+        "ok": True,
+        "tests": 10,
+        "passed": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration_seconds": 0.271,
+        "suites": ["CBACT04CEquivalenceTest", "CBTRN02CEquivalenceTest"],
+        "programs_expected": ["CBACT04C", "CBTRN02C"],
+        "programs_executed": ["CBACT04C", "CBTRN02C"],
+        "vector_counts": {
+            "CBACT04C": {"expected": 8, "executed": 8, "passed": 8},
+            "CBTRN02C": {"expected": 2, "executed": 2, "passed": 2},
+        },
+    }
+    write_evidence(snapshot, build_evidence(None, document, junit=telemetry))
+    # A writable sidecar must not be able to contradict the signed evidence.
+    (snapshot / "junit.json").write_text(
+        json.dumps({"mode": "junit", "ok": True, "tests": 999, "passed": 999}),
+        encoding="utf-8",
+    )
+    client = TestClient(create_app(snapshot))
+
+    equivalence = client.get("/api/equivalence").json()
+    junit = equivalence["junit"]
+    assert junit["mode"] == "junit"
+    assert junit["passed"] == junit["tests"] == 10
+    assert junit["tests"] != 999
+    assert junit["failed"] == 0
+    assert junit["skipped"] == 0
+    assert junit["duration_seconds"] == 0.271
+    assert junit["vector_counts"]["CBACT04C"]["executed"] == 8
+
+    overview = client.get("/api/overview").json()
+    assert overview["parity"]["junit"]["tests"] == 10
+    assert overview["parity"]["junit"]["duration_seconds"] == 0.271

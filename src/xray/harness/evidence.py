@@ -14,6 +14,10 @@ import json
 from pathlib import Path
 
 from xray.codegen.compile_gate import compile_java
+from xray.harness.junit_gate import junit_telemetry
+from xray.paths import resolve_within, write_bytes_within
+from xray.sanitize import scrub
+from xray.signing import SigningKey, SignatureError, load_signing_key, sign_file, signature_path
 from xray.snapshot import SCHEMA
 
 TOOL = "cobol-xray"
@@ -51,7 +55,7 @@ def _rules(snapshot: dict) -> list[dict]:
     return sorted(rules, key=lambda rule: (rule["program"], rule["citation"], rule["id"]))
 
 
-def _equivalence(snapshot: dict) -> dict:
+def _equivalence(snapshot: dict, junit: dict | None = None) -> dict:
     source = snapshot.get("equivalence", {})
     rows = source.get("rows", [])
     fields = sorted({row["field"] for row in rows})
@@ -64,6 +68,7 @@ def _equivalence(snapshot: dict) -> dict:
         "fields_compared": len(fields),
         "fields": fields,
         "cases": rows,
+        "junit": junit_telemetry(junit),
     }
 
 
@@ -81,10 +86,15 @@ def _java(java_dir: Path | None, junit: dict | None = None) -> dict:
                 "ok": False,
                 "detail": "no Java directory supplied to the evidence builder",
             },
-            "junit": gate,
+            "junit": junit_telemetry(gate),
         }
     base = Path(java_dir)
     services = sorted(base.rglob("*Service.java")) if base.exists() else []
+    services = [
+        resolve_within(base, path.relative_to(base).as_posix(), label="emitted service",
+                       must_exist=True, want_file=True)
+        for path in services
+    ]
     files = [
         {"path": path.relative_to(base).as_posix(), "sha256": _sha256(path)}
         for path in services
@@ -97,26 +107,35 @@ def _java(java_dir: Path | None, junit: dict | None = None) -> dict:
                 "ok": False,
                 "detail": "no emitted service files found",
             },
-            "junit": gate,
+            "junit": junit_telemetry(gate),
         }
-    report = compile_java(services)
-    return {
-        "files": files,
-        "compile": {
+    if gate.get("mode") == "maven" and gate.get("compiled"):
+        compile_data = {
+            "mode": "maven",
+            "ok": True,
+            "detail": "mvn -o test compiled src/main and src/test against the offline repository",
+        }
+    else:
+        report = compile_java(services)
+        compile_data = {
             "mode": report.mode,
             "ok": report.ok,
             "detail": report.detail,
-        },
-        "junit": gate,
+        }
+    return {
+        "files": files,
+        "compile": compile_data,
+        # The raw gate carries a command line and Maven's temp paths. Only the
+        # measured telemetry belongs in a buyer's evidence pack.
+        "junit": junit_telemetry(gate),
     }
 
 
 def build_evidence(root: Path | None, snapshot: dict, java_dir: Path | None = None,
                    junit: dict | None = None) -> dict:
-    """Build the pack. ``root`` is accepted for callers but never serialised."""
-    del root
+    """Build the pack. ``root`` is used only to scrub host paths."""
     graph = snapshot["graph"]
-    return {
+    document = {
         "schema": SCHEMA,
         "tool": {"name": TOOL, "version": snapshot.get("version", "")},
         "snapshot": {
@@ -126,7 +145,7 @@ def build_evidence(root: Path | None, snapshot: dict, java_dir: Path | None = No
         "coverage": snapshot["coverage"],
         "programs": _programs(snapshot),
         "rules": _rules(snapshot),
-        "equivalence": _equivalence(snapshot),
+        "equivalence": _equivalence(snapshot, junit),
         "graph": {
             "nodes": len(graph["nodes"]),
             "edges": len(graph["edges"]),
@@ -134,13 +153,31 @@ def build_evidence(root: Path | None, snapshot: dict, java_dir: Path | None = No
         },
         "java": _java(java_dir, junit),
     }
+    roots = (str(Path(root).resolve()),) if root is not None else ()
+    return scrub(document, roots)
 
 
-def write_evidence(snapshot_dir: Path, evidence: dict) -> Path:
+def write_evidence(
+    snapshot_dir: Path,
+    evidence: dict,
+    signing_key: str | Path | SigningKey | None = None,
+) -> Path:
     snapshot_dir = Path(snapshot_dir)
-    payload = json.dumps(evidence, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    key = load_signing_key(signing_key)
+    payload = json.dumps(
+        scrub(evidence), indent=2, sort_keys=True, ensure_ascii=False
+    ).encode("utf-8")
     target = snapshot_dir / "evidence.json"
-    target.write_bytes(payload)
+    sig_path = signature_path(target)
+    if key is None and sig_path.exists():
+        raise SignatureError(
+            "evidence.json is signed; pass the signing key before rewriting it"
+        )
+    target = write_bytes_within(snapshot_dir, "evidence.json", payload,
+                                label="evidence")
     digest = hashlib.sha256(payload).hexdigest()
-    (snapshot_dir / "evidence.json.sha256").write_text(digest + "\n", encoding="utf-8")
+    write_bytes_within(snapshot_dir, "evidence.json.sha256",
+                       (digest + "\n").encode("utf-8"), label="evidence digest")
+    if key is not None:
+        sign_file(target, key)
     return target

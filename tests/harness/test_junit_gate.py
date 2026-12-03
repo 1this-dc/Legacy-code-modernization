@@ -77,3 +77,47 @@ def test_gate_reports_unavailable_without_a_launcher(tmp_path):
     assert report["mode"] == "unavailable"
     assert report["ok"] is False
     assert "XRAY_JUNIT_JAR" in report["detail"]
+
+
+def test_gate_records_exact_per_program_vector_counts(tmp_path):
+    snapshot, java, tests = _build(tmp_path)
+    report = pipeline.junit_gate(snapshot, java, tests, jar=JAR)
+
+    assert report["ok"] is True, report["detail"]
+    assert report["expected_tests"] == 10
+    assert report["tests"] == 10
+    assert report["vector_counts"] == {
+        "CBACT04C": {"expected": 8, "executed": 8, "passed": 8},
+        "CBTRN02C": {"expected": 2, "executed": 2, "passed": 2},
+    }
+    assert report["duration_seconds"] > 0
+    assert report["suite_results"]["CBACT04CEquivalenceTest"]["tests"] == 8
+    assert report["suite_results"]["CBTRN02CEquivalenceTest"]["passed"] == 2
+
+
+def test_gate_fails_when_one_vector_is_dropped(tmp_path):
+    snapshot, java, tests = _build(tmp_path)
+    target = next(tests.rglob("CBTRN02CEquivalenceTest.java"))
+    lines = target.read_text(encoding="utf-8").splitlines(keepends=True)
+    index = next(i for i, line in enumerate(lines) if 'Arguments.of("T2"' in line)
+    assert lines[index - 1].rstrip().endswith(",")
+    lines[index - 1] = lines[index - 1].rstrip()[:-1] + "\n"
+    del lines[index]
+    target.write_text("".join(lines), encoding="utf-8")
+
+    report = pipeline.junit_gate(snapshot, java, tests, jar=JAR)
+
+    assert report["ok"] is False
+    assert report["tests"] == 9
+    assert report["vector_counts"]["CBTRN02C"] == {
+        "expected": 2,
+        "executed": 1,
+        "passed": 1,
+    }
+    assert "vector count" in report["detail"].lower()
+
+    recorded = json.loads((snapshot / "junit.json").read_text(encoding="utf-8"))
+    assert recorded["vector_counts"]["CBTRN02C"]["executed"] == 1
+    evidence = json.loads((snapshot / "evidence.json").read_text(encoding="utf-8"))
+    assert evidence["equivalence"]["junit"]["tests"] == 9
+    assert evidence["equivalence"]["junit"]["vector_counts"]["CBTRN02C"]["passed"] == 1

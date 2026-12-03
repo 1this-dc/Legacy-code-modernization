@@ -234,7 +234,7 @@ def _prepare_output(root: Path, output_dir: str | None) -> Path | None:
     raw = Path(output_dir)
     candidate = raw if raw.is_absolute() else root / raw
     resolved = candidate.resolve()
-    if resolved != root and root not in resolved.parents:
+    if resolved != root and not resolved.is_relative_to(root):
         raise XrayToolError(
             "PATH_ESCAPE",
             f"output directory escapes the workspace: {output_dir}",

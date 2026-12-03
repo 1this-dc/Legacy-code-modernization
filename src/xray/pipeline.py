@@ -10,19 +10,53 @@ from pathlib import Path
 
 from xray.cobol.parser import parse_program
 from xray.codegen.java_emitter import emit_service
+from xray.codegen.maven_gate import find_maven, find_maven_repo, run_maven_project
 from xray.graph.build import build_graph
 from xray.graph.rules import extract_rules
 from xray.graph.store import write_graph_db
 from xray.harness.corpus import Case
 from xray.harness.evidence import build_evidence, write_evidence
 from xray.harness.junit import emit_junit
-from xray.harness.junit_gate import run_junit
+from xray.harness.junit_gate import junit_telemetry, run_junit
 from xray.ir.interp import run
 from xray.ir.lower import lower_program
 from xray.ir.serialize import dump_program, load_program
-from xray.snapshot import canonical_manifest, manifest_digest
+from xray.paths import resolve_within
+from xray.paths import write_bytes_within, write_target_within
+from xray.sanitize import scrub_snapshot
+from xray.signing import SigningKey, load_signing_key, sign_file
+from xray.snapshot import canonical_manifest, manifest_digest, normalize_source
+from xray.snapshot_schema import (
+    load_snapshot_document,
+    validate_ir_paths,
+    validate_snapshot,
+)
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
+
+_GATE_FIELDS = (
+    "mode",
+    "ok",
+    "compiled",
+    "tests",
+    "passed",
+    "failures",
+    "errors",
+    "skipped",
+    "duration_seconds",
+    "suites",
+    "suite_results",
+    "programs_expected",
+    "programs_executed",
+    "expected_tests",
+    "vector_counts",
+    "detail",
+)
+
+
+def _gate_document(data: dict) -> dict:
+    """Keep measured telemetry; never persist Maven commands or temp output."""
+    return {key: data[key] for key in _GATE_FIELDS if key in data}
 
 
 def _rule_dict(rule) -> dict:
@@ -46,7 +80,10 @@ def _numbers(value):
 
 
 def _parity_cases(root: Path):
-    path = root / "expected/parity_vectors.csv"
+    path = resolve_within(
+        root, "expected/parity_vectors.csv", label="parity vectors",
+        must_exist=True, want_file=True,
+    )
     with path.open(newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
             yield (
@@ -58,22 +95,20 @@ def _parity_cases(root: Path):
             )
 
 
-def _read_snapshot(path: Path) -> dict:
-    path = Path(path)
-    target = path / "snapshot.json"
-    if not target.is_file():
-        raise FileNotFoundError(f"no snapshot.json in {path}")
-    return json.loads(target.read_text(encoding="utf-8"))
+def _read_snapshot(path: Path, signing_key: str | Path | SigningKey | None = None) -> dict:
+    """Read a snapshot through the signed, schema-checked loader."""
+    return load_snapshot_document(Path(path), signing_key=signing_key)
 
 
 def _embedded_ir(snapshot: dict) -> dict[str, object]:
     """The IR is embedded at analyze time; a snapshot never needs the sources."""
     data = snapshot.get("ir")
-    if not data:
+    if not isinstance(data, dict) or not data:
         raise RuntimeError(
             "snapshot carries no embedded IR: it predates self-contained snapshots. "
             "Re-run `xray analyze` on the source tree."
         )
+    validate_ir_paths(data)
     return {name: load_program(program) for name, program in data.items()}
 
 
@@ -96,7 +131,11 @@ def equivalence(root: Path, programs: dict | None = None) -> dict:
         program = row["program"].upper()
         ir = lowered.get(program)
         if ir is None:
-            ast = parse_program(root / "cobol" / f"{program}.cbl", [root / "copybooks"])
+            source_path = resolve_within(
+                root, f"cobol/{program}.cbl", label="parity source",
+                must_exist=True, want_file=True,
+            )
+            ast = parse_program(source_path, [root / "copybooks"])
             ir = lower_program(ast)
             lowered[program] = ir
 
@@ -104,6 +143,8 @@ def equivalence(root: Path, programs: dict | None = None) -> dict:
             ir,
             records=_numbers(records),
             db=_numbers(db),
+            programs=lowered,
+            inputs=_numbers(java_inputs),
         )
         seen.add((program, row["case_id"]))
         # The snapshot keeps the vectors so `harness emit` never re-reads the
@@ -147,19 +188,26 @@ def equivalence(root: Path, programs: dict | None = None) -> dict:
         "fields_compared": len(fields),
         "fields": fields,
         "oracle": "IR interpreter vs hand-authored Tier A values across programs",
-        "junit": "emitted; compiler status is recorded in the evidence pack",
+        # Execution telemetry is recorded by `harness verify`; analyze alone
+        # must never imply the suites have run.
+        "junit": junit_telemetry(None),
     }
 
 
-def analyze(root: Path, out: Path) -> dict:
-    root = Path(root)
+def analyze(root: Path, out: Path, signing_key: str | Path | SigningKey | None = None) -> dict:
+    root = Path(root).resolve()
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
+    key = load_signing_key(signing_key)
     programs = []
     pairs = []
     lowered: dict[str, object] = {}
     all_unsupported = []
     for path in sorted((root / "cobol").glob("*.cbl")):
+        contained = resolve_within(
+            root, path.relative_to(root).as_posix(), label="source",
+            must_exist=True, want_file=True,
+        )
         ast = parse_program(path, [root / "copybooks"])
         ir = lower_program(ast)
         pairs.append((ast, ir))
@@ -179,6 +227,9 @@ def analyze(root: Path, out: Path) -> dict:
                 "data_items": len(ast.data_items),
                 "rules": [_rule_dict(r) for r in rules],
                 "unsupported": unsupported,
+                # Portable source: the dashboard can render this after the
+                # original checkout has been deleted or shipped elsewhere.
+                "source": normalize_source(contained, root),
             }
         )
 
@@ -189,7 +240,6 @@ def analyze(root: Path, out: Path) -> dict:
     snapshot = {
         "tool": "cobol-xray",
         "version": VERSION,
-        "root": str(root.as_posix()),
         "sha256": digest,
         "manifest": manifest,
         "programs": programs,
@@ -199,17 +249,30 @@ def analyze(root: Path, out: Path) -> dict:
         "equivalence": parity,
         "coverage": {"unsupported": all_unsupported, "clean": not all_unsupported},
     }
+    # No host path survives into the buyer-facing document. Source text was
+    # already normalised against the root above.
+    snapshot = scrub_snapshot(snapshot, root)
+    validate_snapshot(snapshot)
     payload = json.dumps(snapshot, indent=2, sort_keys=True, ensure_ascii=False)
-    (out / "snapshot.json").write_text(payload, encoding="utf-8")
-    (out / "SHA256").write_text(digest + "\n", encoding="utf-8")
-    write_graph_db(out / "graph.db", snapshot, pairs)
-    write_evidence(out, build_evidence(root, snapshot))
+    snapshot_path = write_bytes_within(out, "snapshot.json", payload.encode("utf-8"),
+                                       label="snapshot")
+    if key is not None:
+        sign_file(snapshot_path, key)
+    write_bytes_within(out, "SHA256", (digest + "\n").encode("utf-8"),
+                       label="snapshot digest")
+    write_graph_db(write_target_within(out, "graph.db", label="graph database"),
+                   snapshot, pairs)
+    write_evidence(out, build_evidence(root, snapshot), signing_key=key)
     return {"snapshot": str(out), "sha256": digest, "programs": len(programs)}
 
 
-def harness_emit(snapshot_path: Path, out: Path) -> list[Path]:
+def harness_emit(
+    snapshot_path: Path,
+    out: Path,
+    signing_key: str | Path | SigningKey | None = None,
+) -> list[Path]:
     snapshot_path = Path(snapshot_path)
-    snapshot = _read_snapshot(snapshot_path)
+    snapshot = _read_snapshot(snapshot_path, signing_key=signing_key)
     cases = snapshot.get("equivalence", {}).get("cases") or []
     if not cases:
         raise RuntimeError(
@@ -233,9 +296,14 @@ def harness_emit(snapshot_path: Path, out: Path) -> list[Path]:
     return written
 
 
-def generate(snapshot_path: Path, out: Path, gateway=None) -> list[Path]:
+def generate(
+    snapshot_path: Path,
+    out: Path,
+    gateway=None,
+    signing_key: str | Path | SigningKey | None = None,
+) -> list[Path]:
     snapshot_path = Path(snapshot_path)
-    snapshot = _read_snapshot(snapshot_path)
+    snapshot = _read_snapshot(snapshot_path, signing_key=signing_key)
     programs = _embedded_ir(snapshot)
     out = Path(out)
     written: list[Path] = []
@@ -244,43 +312,137 @@ def generate(snapshot_path: Path, out: Path, gateway=None) -> list[Path]:
             continue
         ir = programs[entry["name"]]
         bundle = emit_service(ir, extract_rules(ir), out, gateway=gateway)
-        written.extend(bundle.classes)
-    write_evidence(snapshot_path, build_evidence(None, snapshot, java_dir=out))
+        for path in bundle.classes:
+            if path not in written:
+                written.append(path)
+    write_evidence(
+        snapshot_path,
+        build_evidence(None, snapshot, java_dir=out),
+        signing_key=signing_key,
+    )
     return written
 
 
-def junit_gate(snapshot_path: Path, java_dir: Path, tests_dir: Path,
-               jar: str | Path | None = None) -> dict:
-    """Compile and execute both equivalence suites; refresh the evidence pack.
+def _apply_vector_counts(snapshot: dict, data: dict) -> dict:
+    """Enforce exact per-program vector counts on a measured test report."""
+    cases = snapshot.get("equivalence", {}).get("cases") or []
+    expected = sorted({str(case["program"]).upper() for case in cases})
+    expected_counts: dict[str, int] = {}
+    for case in cases:
+        program = str(case["program"]).upper()
+        expected_counts[program] = expected_counts.get(program, 0) + len(case.get("expected") or {})
+    expected_tests = sum(expected_counts.values())
 
-    The gate fails when javac rejects the sources, when JUnit reports any
-    failure or error, or when an analyzed program has no suite at all -- a
-    missing suite must not read as a pass.
+    executed = sorted(
+        name.rsplit(".", 1)[-1].removesuffix("EquivalenceTest") for name in data.get("suites", [])
+    )
+    data["programs_expected"] = expected
+    data["programs_executed"] = executed
+    data["expected_tests"] = expected_tests
+
+    suite_results = data.get("suite_results") or {}
+    vector_counts = {}
+    for program in expected:
+        suite = suite_results.get(f"{program}EquivalenceTest", {})
+        vector_counts[program] = {
+            "expected": expected_counts[program],
+            "executed": int(suite.get("tests", 0)),
+            "passed": int(suite.get("passed", 0)),
+        }
+    data["vector_counts"] = vector_counts
+
+    problems: list[str] = []
+    missing = [name for name in expected if name not in executed]
+    if missing:
+        problems.append(f"no executed suite for {', '.join(missing)}")
+    if int(data.get("tests", 0)) != expected_tests:
+        problems.append(
+            f"vector count mismatch: expected {expected_tests} total, "
+            f"executed {data.get('tests', 0)}"
+        )
+    for program, counts in vector_counts.items():
+        if counts["executed"] != counts["expected"] or counts["passed"] != counts["expected"]:
+            problems.append(
+                f"vector count mismatch: {program} expected {counts['expected']} vector(s), "
+                f"executed {counts['executed']}, passed {counts['passed']}"
+            )
+    if problems:
+        data["ok"] = False
+        prefix = f"{data['detail']}; " if data.get("detail") else ""
+        data["detail"] = f"{prefix}{'; '.join(problems)}"
+    return data
+
+
+def _record_gate(
+    snapshot_path: Path,
+    snapshot: dict,
+    java_dir: Path,
+    data: dict,
+    signing_key: str | Path | SigningKey | None = None,
+) -> dict:
+    _apply_vector_counts(snapshot, data)
+    payload = json.dumps(_gate_document(data), indent=2, sort_keys=True,
+                         ensure_ascii=False) + "\n"
+    write_bytes_within(snapshot_path, "junit.json", payload.encode("utf-8"),
+                       label="junit telemetry")
+    write_evidence(
+        snapshot_path,
+        build_evidence(None, snapshot, java_dir=java_dir, junit=data),
+        signing_key=signing_key,
+    )
+    return data
+
+
+def junit_gate(snapshot_path: Path, java_dir: Path, tests_dir: Path,
+               jar: str | Path | None = None,
+               signing_key: str | Path | SigningKey | None = None) -> dict:
+    """Compile and execute both equivalence suites with the JUnit launcher.
+
+    This is the portable fallback. It compiles against the annotation stub;
+    ``maven_gate`` is the production build check when an offline repository is
+    available. Both paths enforce the same strict vector counts.
     """
     snapshot_path = Path(snapshot_path)
-    snapshot = _read_snapshot(snapshot_path)
+    snapshot = _read_snapshot(snapshot_path, signing_key=signing_key)
     java_dir = Path(java_dir)
     tests_dir = Path(tests_dir)
     services = sorted(java_dir.rglob("*Service.java"))
     tests = sorted(tests_dir.rglob("*EquivalenceTest.java"))
     data = run_junit(services, tests, jar=jar).as_dict()
+    return _record_gate(snapshot_path, snapshot, java_dir, data, signing_key=signing_key)
 
-    # Only programs with hand-authored vectors have a suite to execute.
-    expected = sorted({case["program"] for case in snapshot["equivalence"]["cases"]})
-    executed = sorted(
-        name.rsplit(".", 1)[-1].removesuffix("EquivalenceTest") for name in data["suites"]
-    )
-    data["programs_expected"] = expected
-    data["programs_executed"] = executed
-    missing = [name for name in expected if name not in executed]
-    if missing:
-        data["ok"] = False
-        prefix = f"{data['detail']}; " if data["detail"] else ""
-        data["detail"] = f"{prefix}no executed suite for {', '.join(missing)}"
 
-    (snapshot_path / "junit.json").write_text(
-        json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    write_evidence(snapshot_path, build_evidence(None, snapshot, java_dir=java_dir, junit=data))
-    return data
+def maven_gate(snapshot_path: Path, java_dir: Path, tests_dir: Path | None = None,
+               repo: str | Path | None = None, timeout: int = 600,
+               signing_key: str | Path | SigningKey | None = None) -> dict:
+    """Build and test the emitted Spring Boot project with ``mvn -o test``.
+
+    The main and test trees may be emitted into the same project root or split
+    across two roots; both are staged into one temporary Maven workspace.
+    """
+    snapshot_path = Path(snapshot_path)
+    snapshot = _read_snapshot(snapshot_path, signing_key=signing_key)
+    java_dir = Path(java_dir)
+    tests_dir = Path(tests_dir) if tests_dir is not None else java_dir
+    data = run_maven_project(java_dir, tests_dir, repo=repo, timeout=timeout).as_dict()
+    return _record_gate(snapshot_path, snapshot, java_dir, data, signing_key=signing_key)
+
+
+def build_gate(snapshot_path: Path, java_dir: Path, tests_dir: Path,
+               engine: str = "auto", jar: str | Path | None = None,
+               repo: str | Path | None = None, timeout: int = 600,
+               signing_key: str | Path | SigningKey | None = None) -> dict:
+    """Choose Maven when the offline toolchain is present, else the JUnit jar."""
+    if engine not in ("auto", "maven", "junit"):
+        raise ValueError(f"unknown build engine: {engine}")
+    if engine == "maven" or (
+        engine == "auto"
+        and find_maven() is not None
+        and find_maven_repo() is not None
+        and (Path(java_dir) / "pom.xml").is_file()
+    ):
+        return maven_gate(
+            snapshot_path, java_dir, tests_dir, repo=repo, timeout=timeout,
+            signing_key=signing_key,
+        )
+    return junit_gate(snapshot_path, java_dir, tests_dir, jar=jar, signing_key=signing_key)

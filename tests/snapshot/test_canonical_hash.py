@@ -60,5 +60,6 @@ def test_snapshot_stores_the_manifest_and_digest(tmp_path):
     assert snapshot["sha256"] == result["sha256"]
     assert snapshot["manifest"]["schema"] == 1
     assert manifest_digest(snapshot["manifest"]) == result["sha256"]
-    # The absolute root may stay for the API, but it is not part of the digest.
+    # The snapshot carries source and IR, never the host root.
+    assert "root" not in snapshot
     assert str(FX.as_posix()) not in json.dumps(snapshot["manifest"], sort_keys=True)

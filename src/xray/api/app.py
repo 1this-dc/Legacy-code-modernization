@@ -1,10 +1,16 @@
-"""Read-only X-Ray dashboard API over a generated snapshot."""
+"""Read-only X-Ray dashboard API over a generated snapshot.
+
+All source shown by the dashboard comes from the embedded snapshot. The API
+never joins a user-controlled name to a filesystem path; the only disk reads are
+fixed snapshot/evidence/Java paths resolved through :mod:`xray.paths`, which
+rejects symlink and ``../`` escapes.
+"""
 
 from __future__ import annotations
 
 import hmac
-import json
 from pathlib import Path
+from urllib.parse import unquote
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
@@ -12,21 +18,56 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
+from xray.harness.junit_gate import junit_telemetry
+from xray.paths import PathEscape, resolve_within, safe_component
+from xray.portable import materialize_snapshot
+from xray.signing import (
+    SignatureError,
+    SigningKey,
+    load_signing_key,
+    load_signing_key_from_env,
+)
+from xray.snapshot_schema import (
+    SnapshotValidationError,
+    load_evidence_document,
+    load_snapshot_document,
+)
+
 _HERE = Path(__file__).resolve().parent
+
+
+def _unsafe_program_probe(scope: dict) -> bool:
+    """Inspect the raw path before Starlette normalises encoded separators."""
+
+    raw = scope.get("raw_path", b"").decode("latin-1").split("?", 1)[0]
+    path = unquote(raw)
+    prefix = "/api/programs/"
+    if not path.startswith(prefix):
+        return False
+    name = path[len(prefix):]
+    return bool(
+        not name
+        or any(character in name for character in ("/", "\\", "\x00"))
+        or name in {".", ".."}
+        or ".." in name.split(".")
+    )
 
 
 def create_app(
     snapshot_dir: Path,
     java_dir: Path | None = None,
     token: str | None = None,
+    signing_key: str | Path | SigningKey | None = None,
 ) -> FastAPI:
-    snapshot_dir = Path(snapshot_dir)
-    snapshot_path = snapshot_dir / "snapshot.json"
-    if not snapshot_path.exists():
-        raise FileNotFoundError(f"no snapshot at {snapshot_path}")
-    snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
-    root = Path(snapshot["root"])
-    java_root = Path(java_dir) if java_dir else snapshot_dir.parent / "java"
+    snapshot_dir, cleanup = materialize_snapshot(snapshot_dir)
+    if signing_key is None:
+        signing_key = load_signing_key_from_env()
+    key = load_signing_key(signing_key)
+    snapshot = load_snapshot_document(snapshot_dir, signing_key=key)
+
+    java_root = Path(java_dir).resolve() if java_dir else (snapshot_dir.parent / "java")
+    if not java_root.is_dir():
+        java_root = None
 
     app = FastAPI(
         title="COBOL X-Ray",
@@ -34,6 +75,7 @@ def create_app(
         redoc_url=None,
         openapi_url=None,
     )
+    app.on_event("shutdown")(cleanup)
 
     public_api = {"/api/health"}
 
@@ -47,7 +89,11 @@ def create_app(
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         """The appliance serves bank source code; lock the document down."""
-        if needs_auth(request.url.path) and not authorised(request):
+        if _unsafe_program_probe(request.scope):
+            response = JSONResponse(
+                {"detail": "invalid program name"}, status_code=403
+            )
+        elif needs_auth(request.url.path) and not authorised(request):
             response = JSONResponse(
                 {"detail": "authentication required"},
                 status_code=401,
@@ -73,13 +119,18 @@ def create_app(
 
     app.mount("/static", StaticFiles(directory=_HERE / "static"), name="static")
     templates = Jinja2Templates(directory=str(_HERE / "templates"))
-    evidence_path = snapshot_dir / "evidence.json"
     evidence_digest_path = snapshot_dir / "evidence.json.sha256"
 
     def load_evidence() -> dict:
-        if not evidence_path.exists():
-            raise HTTPException(status_code=404, detail="evidence pack not generated")
-        return json.loads(evidence_path.read_text(encoding="utf-8"))
+        try:
+            return load_evidence_document(snapshot_dir, signing_key=key)
+        except (SnapshotValidationError, SignatureError) as exc:
+            raise HTTPException(status_code=403, detail="evidence unavailable") from exc
+
+    def signed_junit() -> dict:
+        """Use the signed evidence pack, never the mutable junit.json sidecar."""
+        telemetry = load_evidence().get("java", {}).get("junit")
+        return telemetry if isinstance(telemetry, dict) else junit_telemetry(None)
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request) -> HTMLResponse:
@@ -99,8 +150,7 @@ def create_app(
         graph = snapshot["graph"]
         parity = snapshot["equivalence"]
         return {
-            "sha256": snapshot.get("sha256")
-            or (snapshot_dir / "SHA256").read_text().strip(),
+            "sha256": snapshot["sha256"],
             "programs": len(snapshot["programs"]),
             "nodes": len(graph["nodes"]),
             "edges": len(graph["edges"]),
@@ -111,7 +161,7 @@ def create_app(
                 "percent": parity["percent"],
                 "passed": parity["passed"],
                 "total": parity["total"],
-                "junit": parity["junit"],
+                "junit": signed_junit(),
             },
             "rules": sum(len(p["rules"]) for p in snapshot["programs"]),
         }
@@ -122,7 +172,11 @@ def create_app(
 
     @app.get("/api/equivalence")
     def equivalence() -> dict:
-        return snapshot["equivalence"]
+        data = dict(snapshot["equivalence"])
+        # `junit.json` is diagnostics only. The signed evidence pack is the
+        # authoritative source, so a writable sidecar cannot claim a green run.
+        data["junit"] = signed_junit()
+        return data
 
     @app.get("/api/evidence")
     def evidence(download: bool = False) -> JSONResponse:
@@ -133,10 +187,17 @@ def create_app(
 
     @app.get("/api/evidence.sha256")
     def evidence_sha256() -> PlainTextResponse:
-        if not evidence_digest_path.exists():
-            raise HTTPException(status_code=404, detail="evidence digest not generated")
-        digest = evidence_digest_path.read_text(encoding="utf-8").strip()
-        return PlainTextResponse(digest, headers={"Cache-Control": "no-store"})
+        try:
+            target = resolve_within(
+                snapshot_dir, evidence_digest_path.name, label="evidence digest",
+                must_exist=True, want_file=True,
+            )
+        except PathEscape as exc:
+            raise HTTPException(status_code=403, detail="evidence digest unavailable") from exc
+        return PlainTextResponse(
+            target.read_text(encoding="utf-8").strip(),
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/dead")
     def dead() -> list[dict]:
@@ -165,19 +226,47 @@ def create_app(
 
     @app.get("/api/programs/{name}")
     def program(name: str) -> dict:
+        # Do not turn a traversal probe into a filesystem lookup. The name is
+        # matched against snapshot data, but reject the shape explicitly so the
+        # boundary is observable as 403 rather than an incidental 404.
+        if (
+            not name
+            or any(character in name for character in ("/", "\\", "\x00"))
+            or name in {".", ".."}
+            or ".." in name.split(".")
+        ):
+            raise HTTPException(status_code=403, detail="invalid program name")
         entry = next((p for p in snapshot["programs"] if p["name"].upper() == name.upper()), None)
         if entry is None:
             raise HTTPException(status_code=404, detail="unknown program")
-        cobol_path = root / "cobol" / entry["file"]
-        service = java_root / "src/main/java/com/acme/modernized" / f"{entry['name']}Service.java"
+        try:
+            safe_component(entry["file"], label="program file")
+            safe_component(entry["name"], label="program name")
+        except PathEscape as exc:
+            raise HTTPException(status_code=403, detail="unsafe program metadata") from exc
+
+        java_text = None
+        if java_root is not None:
+            relative = (
+                f"src/main/java/com/acme/modernized/{entry['name']}Service.java"
+            )
+            try:
+                service = resolve_within(java_root, relative, label="java service")
+            except PathEscape as exc:
+                raise HTTPException(status_code=403, detail="unsafe java path") from exc
+            if service.is_file():
+                java_text = service.read_text(encoding="utf-8")
+
         dead_paragraphs = [
             d for d in snapshot["graph"]["dead"] if d["program"] == entry["name"]
         ]
         return {
             "name": entry["name"],
             "file": entry["file"],
-            "cobol": cobol_path.read_text(encoding="utf-8") if cobol_path.exists() else "",
-            "java": service.read_text(encoding="utf-8") if service.exists() else None,
+            # Source is embedded: no repository checkout is required and no
+            # snapshot-controlled filename is ever joined to a disk root.
+            "cobol": entry.get("source", ""),
+            "java": java_text,
             "rules": entry["rules"],
             "paragraphs": entry["paragraphs"],
             "data_items": entry["data_items"],

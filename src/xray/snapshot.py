@@ -15,9 +15,11 @@ import hashlib
 import json
 from pathlib import Path
 
+from xray.paths import resolve_within
+
 SCHEMA = 1
 TOOL = "cobol-xray"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 # Files that can influence the analysis. Logs and expected values are included
 # because the equivalence matrix is part of the evidence.
@@ -35,6 +37,17 @@ def _normalise(raw: bytes, root: Path) -> bytes:
     return text.encode("utf-8")
 
 
+def normalize_source(path: Path, root: Path) -> str:
+    """Return the canonical text embedded in a portable snapshot.
+
+    The snapshot carries source, not a host path. Line endings and BOM are
+    canonicalised, and the analysis root is replaced with ``<ROOT>`` using the
+    same routine that produced the manifest hash, so the embedded bytes can be
+    checked against the manifest later.
+    """
+    return _normalise(Path(path).read_bytes(), Path(root).resolve()).decode("utf-8")
+
+
 def canonical_manifest(root: Path, version: str = VERSION) -> dict:
     root = Path(root)
     files: list[dict] = []
@@ -42,7 +55,11 @@ def canonical_manifest(root: Path, version: str = VERSION) -> dict:
                   if path.is_file() and path.suffix.lower() in SOURCE_SUFFIXES]
     for path in sorted(candidates, key=lambda item: item.relative_to(root).as_posix()):
         relative = path.relative_to(root).as_posix()
-        digest = hashlib.sha256(_normalise(path.read_bytes(), root)).hexdigest()
+        # A source tree can contain a symlink to a file outside the checkout.
+        # Hash the canonical, contained file, never the symlink target.
+        contained = resolve_within(root, relative, label="source", must_exist=True,
+                                   want_file=True)
+        digest = hashlib.sha256(_normalise(contained.read_bytes(), root)).hexdigest()
         files.append({"path": relative, "sha256": digest})
     return {"schema": SCHEMA, "tool": TOOL, "version": version, "files": files}
 

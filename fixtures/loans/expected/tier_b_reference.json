@@ -1,0 +1,54 @@
+{
+  "oracle": "reference",
+  "tier": "B",
+  "cobc_available": false,
+  "source": "hand-computed commercial-loan reference values",
+  "cases": [
+    {
+      "program": "LNMAIN",
+      "case_id": "L1",
+      "arithmetic": "interest 100000.00 * 6.00% * 12/12 = 6000.00; fee 100000.00 * 1.25% = 1250.00; total 100000.00 + 6000.00 + 1250.00 = 107250.00",
+      "expected": {
+        "WS-INTEREST": "6000.00",
+        "WS-FEE": "1250.00",
+        "WS-TOTAL": "107250.00"
+      }
+    },
+    {
+      "program": "LNMAIN",
+      "case_id": "L2",
+      "arithmetic": "interest 50000.00 * 5.00% * 24/12 = 5000.00; fee 50000.00 * 0.75% = 375.00; total 50000.00 + 5000.00 + 375.00 = 55375.00",
+      "expected": {
+        "WS-INTEREST": "5000.00",
+        "WS-FEE": "375.00",
+        "WS-TOTAL": "55375.00"
+      }
+    },
+    {
+      "program": "LNMAIN",
+      "case_id": "L3",
+      "arithmetic": "interest 25000.00 * 7.50% * 6/12 = 937.50; fee 25000.00 * 2.00% = 500.00; total 25000.00 + 937.50 + 500.00 = 26437.50",
+      "expected": {
+        "WS-INTEREST": "937.50",
+        "WS-FEE": "500.00",
+        "WS-TOTAL": "26437.50"
+      }
+    },
+    {
+      "program": "LNINT",
+      "case_id": "I1",
+      "arithmetic": "100000.00 * 6.00% * 12/12 = 6000.00",
+      "expected": {
+        "WS-INTEREST": "6000.00"
+      }
+    },
+    {
+      "program": "LNINT",
+      "case_id": "I2",
+      "arithmetic": "25000.00 * 7.50% * 6/12 = 937.50",
+      "expected": {
+        "WS-INTEREST": "937.50"
+      }
+    }
+  ]
+}

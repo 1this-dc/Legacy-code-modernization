@@ -100,6 +100,8 @@ def main() -> int:
         percent = page.inner_text("#parity-percent").strip()
         check("parity figure", percent == "100.00%", percent)
         check("parity rows", page.locator("#parity-rows tr").count() == 10)
+        junit_text = page.inner_text("#junit-note")
+        check("junit badge shows executed count", "10/10" in junit_text, junit_text)
 
         previous = page.evaluate("getComputedStyle(document.body).backgroundColor")
         page.click("#theme-toggle")

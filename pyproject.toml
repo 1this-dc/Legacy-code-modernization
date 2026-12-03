@@ -1,6 +1,6 @@
 [project]
 name = "cobol-xray"
-version = "0.1.0"
+version = "0.2.0"
 description = "Legacy COBOL X-Ray, equivalence harness and deterministic Java emitter"
 requires-python = ">=3.11"
 dependencies = [
@@ -8,6 +8,8 @@ dependencies = [
     "uvicorn==0.52.4",
     "jinja2==3.1.6",
     "javalang==0.13.0",
+    "jsonschema==4.26.0",
+    "cryptography==51.0.0",
 ]
 
 [project.optional-dependencies]
@@ -31,6 +33,9 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"xray" = [
+    "snapshot.schema.json",
+]
 "xray.api" = [
     "templates/*.html",
     "static/*.css",

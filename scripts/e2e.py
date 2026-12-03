@@ -1,7 +1,8 @@
-"""End-to-end backend check: analyze -> emit -> generate -> JUnit execution."""
+"""End-to-end backend check: analyze -> emit -> generate -> test execution."""
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -13,13 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from xray.codegen.maven_gate import find_maven, find_maven_repo  # noqa: E402
 from xray.harness.junit_gate import find_junit_jar  # noqa: E402
-
-JUNIT_URL = (
-    "https://repo1.maven.org/maven2/org/junit/platform/"
-    "junit-platform-console-standalone/1.10.2/"
-    "junit-platform-console-standalone-1.10.2.jar"
-)
 
 
 def run(args: list[str]) -> None:
@@ -34,19 +30,30 @@ def run(args: list[str]) -> None:
     print(result.stdout.strip())
 
 
-def junit_launcher() -> Path:
-    """A repo-level e2e must execute the suites, not skip them."""
-    launcher = find_junit_jar()
-    if launcher is None:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine", choices=("auto", "maven", "junit"), default="auto")
+    parser.add_argument("--junit-jar", default=None)
+    args = parser.parse_args(argv)
+
+    maven_ready = find_maven() is not None and find_maven_repo() is not None
+    if args.engine == "maven" and not maven_ready:
         raise SystemExit(
-            "JUnit console launcher not found. Download it once with:\n"
-            f"  curl -fL -o junit-platform-console-standalone-1.10.2.jar {JUNIT_URL}\n"
-            "then set XRAY_JUNIT_JAR to that file (see docs/MVP_PLAN.md)."
+            "offline Maven toolchain not found. Install Maven under build/tools "
+            "and seed build/tools/m2 (see docs/MVP_PLAN.md)."
         )
-    return launcher
+    engine = "maven" if (
+        args.engine == "maven" or (args.engine == "auto" and maven_ready)
+    ) else "junit"
+    jar = None
+    if engine == "junit":
+        jar = find_junit_jar(args.junit_jar or os.environ.get("XRAY_JUNIT_JAR"))
+        if jar is None:
+            raise SystemExit(
+                "JUnit console launcher not found. Pass --junit-jar, set "
+                "XRAY_JUNIT_JAR, or install the offline Maven toolchain."
+            )
 
-
-def main() -> int:
     build = ROOT / "build"
     snapshot = build / "snap"
     java = build / "java"
@@ -93,26 +100,41 @@ def main() -> int:
     assert hashlib.sha256(evidence_path.read_bytes()).hexdigest() == refreshed_digest
     assert refreshed["java"]["compile"]["ok"]
 
-    # Compile and execute both equivalence suites through the real launcher.
-    # This runs last so the evidence left on disk carries the measured verdict.
-    launcher = junit_launcher()
-    run(["harness", "verify", "--snapshot", str(snapshot),
-         "--java", str(java), "--tests", str(java),
-         "--junit-jar", str(launcher)])
+    # Compile and execute both equivalence suites. Local pilot runs use the
+    # offline Maven build; CI can use the pinned JUnit launcher instead.
+    verify = ["harness", "verify", "--snapshot", str(snapshot),
+              "--java", str(java), "--tests", str(java), "--engine", engine]
+    if engine == "junit":
+        verify.extend(["--junit-jar", str(jar)])
+    run(verify)
     gate = json.loads((snapshot / "junit.json").read_text(encoding="utf-8"))
-    assert gate["mode"] == "junit", gate
+    assert gate["mode"] == engine, gate
+    assert gate["compiled"] is True, gate
     assert gate["ok"] is True, gate["detail"]
+    if engine == "maven":
+        assert "mvn -o test" in gate["detail"], gate
     assert gate["tests"] == 10, gate
+    assert gate["expected_tests"] == 10, gate
     assert gate["failures"] == 0 and gate["errors"] == 0, gate
     assert gate["programs_executed"] == ["CBACT04C", "CBTRN02C"], gate
+    assert gate["vector_counts"] == {
+        "CBACT04C": {"expected": 8, "executed": 8, "passed": 8},
+        "CBTRN02C": {"expected": 2, "executed": 2, "passed": 2},
+    }, gate["vector_counts"]
     final = json.loads(evidence_path.read_text(encoding="utf-8"))
+    assert final["java"]["compile"]["ok"] is True, final["java"]["compile"]
     assert final["java"]["junit"]["ok"] is True, final["java"]["junit"]
+    assert final["java"]["junit"]["mode"] == engine, final["java"]["junit"]
     assert final["java"]["junit"]["tests"] == 10, final["java"]["junit"]
+    assert final["equivalence"]["junit"]["tests"] == 10, final["equivalence"]["junit"]
+    assert final["equivalence"]["junit"]["passed"] == 10, final["equivalence"]["junit"]
+    assert final["equivalence"]["junit"]["vector_counts"]["CBACT04C"]["passed"] == 8
+    assert final["equivalence"]["junit"]["duration_seconds"] > 0
     final_digest = (snapshot / "evidence.json.sha256").read_text().strip()
     assert hashlib.sha256(evidence_path.read_bytes()).hexdigest() == final_digest
 
-    print(f"e2e: ok programs={len(data['programs'])} sha256={first} "
-          f"junit={gate['passed']}/{gate['tests']} "
+    print(f"e2e: ok engine={engine} programs={len(data['programs'])} sha256={first} "
+          f"tests={gate['passed']}/{gate['tests']} "
           f"suites={', '.join(gate['programs_executed'])}")
     return 0
 

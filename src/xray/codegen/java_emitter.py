@@ -637,6 +637,31 @@ public class {program.name}Service {{
     return header + "\n\n".join(sections) + "\n}\n"
 
 
+_MONEY_SOURCE = """package com.acme.modernized;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+/**
+ * Shared BigDecimal money kernel. Every generated receiver applies its PICTURE
+ * scale through this class; no primitive floating point is permitted.
+ */
+public final class Money {
+
+    private Money() {
+    }
+
+    public static BigDecimal scale(BigDecimal value, int scale, RoundingMode mode) {
+        return value.setScale(scale, mode);
+    }
+
+    public static BigDecimal add(BigDecimal left, BigDecimal right) {
+        return left.add(right);
+    }
+}
+"""
+
+
 def _pom() -> str:
     return """<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -645,7 +670,7 @@ def _pom() -> str:
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.acme</groupId>
   <artifactId>modernized</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -667,6 +692,11 @@ def _pom() -> str:
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.5.2</version>
       </plugin>
@@ -683,6 +713,8 @@ def emit_service(program: IrProgram, rules: list[BusinessRule], out: Path,
     package_dir.mkdir(parents=True, exist_ok=True)
 
     (out / "pom.xml").write_text(_pom(), encoding="utf-8")
+    money_path = package_dir / "Money.java"
+    money_path.write_text(_MONEY_SOURCE, encoding="utf-8")
     service_path = package_dir / f"{program.name}Service.java"
     service_path.write_text(_service_source(program, rules), encoding="utf-8")
 
@@ -701,4 +733,4 @@ def emit_service(program: IrProgram, rules: list[BusinessRule], out: Path,
                 encoding="utf-8",
             )
 
-    return JavaBundle(root=out, classes=[service_path])
+    return JavaBundle(root=out, classes=[service_path, money_path])

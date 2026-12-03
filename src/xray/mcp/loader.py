@@ -91,7 +91,7 @@ def resolve_input(
     except OSError as exc:  # pragma: no cover - platform dependent
         raise XrayToolError("INVALID_PATH", f"cannot resolve {relative!r}: {exc}") from exc
 
-    if resolved != root and root not in resolved.parents:
+    if resolved != root and not resolved.is_relative_to(root):
         raise XrayToolError(
             "PATH_ESCAPE",
             f"{kind} path escapes the workspace: {relative}",

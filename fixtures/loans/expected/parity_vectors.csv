@@ -1,0 +1,6 @@
+program,case_id,input,records,db,expected,java_inputs
+LNMAIN,L1,PRINCIPAL=100000.00 RATE=6.00 MONTHS=12 TYPE=1,{},{},"{""WS-INTEREST"": ""6000.00"", ""WS-FEE"": ""1250.00"", ""WS-TOTAL"": ""107250.00""}","{""WS-PRINCIPAL"": ""100000.00"", ""WS-RATE"": ""6.00"", ""WS-MONTHS"": ""12"", ""WS-LOAN-TYPE"": ""1""}"
+LNMAIN,L2,PRINCIPAL=50000.00 RATE=5.00 MONTHS=24 TYPE=2,{},{},"{""WS-INTEREST"": ""5000.00"", ""WS-FEE"": ""375.00"", ""WS-TOTAL"": ""55375.00""}","{""WS-PRINCIPAL"": ""50000.00"", ""WS-RATE"": ""5.00"", ""WS-MONTHS"": ""24"", ""WS-LOAN-TYPE"": ""2""}"
+LNMAIN,L3,PRINCIPAL=25000.00 RATE=7.50 MONTHS=6 TYPE=9,{},{},"{""WS-INTEREST"": ""937.50"", ""WS-FEE"": ""500.00"", ""WS-TOTAL"": ""26437.50""}","{""WS-PRINCIPAL"": ""25000.00"", ""WS-RATE"": ""7.50"", ""WS-MONTHS"": ""6"", ""WS-LOAN-TYPE"": ""9""}"
+LNINT,I1,PRINCIPAL=100000.00 RATE=6.00 MONTHS=12,{},{},"{""WS-INTEREST"": ""6000.00""}","{""WS-PRINCIPAL"": ""100000.00"", ""WS-RATE"": ""6.00"", ""WS-MONTHS"": ""12""}"
+LNINT,I2,PRINCIPAL=25000.00 RATE=7.50 MONTHS=6,{},{},"{""WS-INTEREST"": ""937.50""}","{""WS-PRINCIPAL"": ""25000.00"", ""WS-RATE"": ""7.50"", ""WS-MONTHS"": ""6""}"

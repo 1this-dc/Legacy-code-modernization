@@ -66,9 +66,13 @@ jobs:
           print(f"lock+sBOM ok: {len(sbom['components'])} components, all hashed")
           PY
 
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+
       - name: Full pytest suite
         env:
           PYTHONPATH: src
+          XRAY_REQUIRE_BROWSER: "1"
         run: python -m pytest -o addopts="" -q
 
       - name: Fetch pinned JUnit launcher
@@ -80,7 +84,9 @@ jobs:
           echo "${JUNIT_SHA256}  ${JAR}" | sha256sum -c -
 
       - name: Analyze, generate and execute both equivalence suites
-        run: python scripts/e2e.py
+        run: >-
+          python scripts/e2e.py --engine junit
+          --junit-jar "build/tools/junit-platform-console-standalone-${JUNIT_VERSION}.jar"
 
       - name: Build wheel
         run: python -m pip wheel . --no-deps --wheel-dir dist
@@ -102,6 +108,7 @@ jobs:
             --snapshot build/ci-snap \
             --java build/ci-java \
             --tests build/ci-harness \
+            --engine junit \
             --junit-jar "build/tools/junit-platform-console-standalone-${JUNIT_VERSION}.jar"
 
           build/ci-venv/bin/xray serve --snapshot build/ci-snap --java build/ci-java --port 8021 \
@@ -138,9 +145,6 @@ jobs:
           kill "$SERVER_PID"
           wait "$SERVER_PID" 2>/dev/null || true
           trap - EXIT
-
-      - name: Install Playwright Chromium
-        run: python -m playwright install --with-deps chromium
 
       - name: Browser E2E
         run: |

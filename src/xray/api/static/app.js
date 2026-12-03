@@ -4,7 +4,7 @@
 
   var state = { programs: [], graph: null, equivalence: null, selected: null };
   var authToken = "";
-  var authRetry = false;
+  var authAttempts = 0;
   try { authToken = sessionStorage.getItem("xray-api-token") || ""; } catch (e) { authToken = ""; }
 
   function el(id) { return document.getElementById(id); }
@@ -19,20 +19,27 @@
     if (authToken) headers.Authorization = "Bearer " + authToken;
     return headers;
   }
+  function authFetch(url, options) {
+    var requestOptions = Object.assign({}, options || {});
+    requestOptions.headers = authHeaders(Object.assign({}, requestOptions.headers || {}));
+    return fetch(url, requestOptions).then(function (response) {
+      if (response.status === 401 && authAttempts < 2) {
+        authAttempts += 1;
+        if (requestToken()) return authFetch(url, options);
+      }
+      if (!response.ok) throw new Error(url + " -> " + response.status);
+      authAttempts = 0;
+      return response;
+    });
+  }
   function esc(value) {
     return String(value == null ? "" : value)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
   }
   function getJSON(url) {
-    return fetch(url, { headers: authHeaders({ accept: "application/json" }) }).then(function (response) {
-      if (response.status === 401 && !authRetry) {
-        authRetry = true;
-        if (requestToken()) return getJSON(url);
-      }
-      if (!response.ok) throw new Error(url + " -> " + response.status);
-      return response.json();
-    });
+    return authFetch(url, { headers: authHeaders({ accept: "application/json" }) })
+      .then(function (response) { return response.json(); });
   }
 
   /* ---- navigation -------------------------------------------------- */
@@ -171,6 +178,19 @@
   }
 
   /* ---- parity ------------------------------------------------------ */
+  function junitBadge(junit) {
+    if (!junit || (junit.mode !== "junit" && junit.mode !== "maven")) {
+      return "JUnit 5: " + ((junit && junit.detail) || "not run");
+    }
+    var text = "JUnit 5: " + junit.passed + "/" + junit.tests + " passed";
+    if (junit.failed) text += " · " + junit.failed + " failed";
+    if (junit.skipped) text += " · " + junit.skipped + " skipped";
+    if (typeof junit.duration_seconds === "number") {
+      text += " · " + junit.duration_seconds.toFixed(3) + "s";
+    }
+    return text;
+  }
+
   function loadParity() {
     getJSON("/api/equivalence").then(function (data) {
       state.equivalence = data;
@@ -193,18 +213,13 @@
           "<td class=\"py-1.5\"><span class=\"" + (ok ? "text-verified" : "text-oxblood") + "\">" +
           (ok ? "pass" : "fail") + "</span></td></tr>";
       }).join("");
-      el("junit-note").textContent = "JUnit 5: " + data.junit;
+      el("junit-note").textContent = junitBadge(data.junit);
     }).catch(fail);
   }
 
   function downloadEvidence(event) {
     event.preventDefault();
-    fetch("/api/evidence?download=1", { headers: authHeaders({}) }).then(function (response) {
-      if (response.status === 401 && !authRetry) {
-        authRetry = true;
-        if (requestToken()) return downloadEvidence(event);
-      }
-      if (!response.ok) throw new Error("evidence -> " + response.status);
+    authFetch("/api/evidence?download=1", { headers: authHeaders({}) }).then(function (response) {
       return response.blob().then(function (blob) {
         var url = URL.createObjectURL(blob);
         var link = document.createElement("a");
@@ -220,6 +235,10 @@
 
   function fail(error) {
     el("graph-counts").textContent = "unavailable";
+    if (String(error || "").indexOf("-> 401") !== -1) {
+      el("snapshot-hash").textContent = "authentication required";
+      return;
+    }
     console.error(error);
   }
 

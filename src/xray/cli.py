@@ -17,6 +17,8 @@ def main(argv: list[str] | None = None) -> int:
     analyze = sub.add_parser("analyze", help="parse fixtures into a snapshot")
     analyze.add_argument("path")
     analyze.add_argument("--out", required=True)
+    analyze.add_argument("--signing-key", default=os.environ.get("XRAY_SIGNING_KEY") or None,
+                         help="local keyfile used to sign snapshot.json and evidence.json")
 
     harness = sub.add_parser("harness", help="emit equivalence tests")
     harness.add_argument("action", choices=["emit", "verify"],
@@ -27,11 +29,21 @@ def main(argv: list[str] | None = None) -> int:
     harness.add_argument("--tests", help="directory holding the emitted suites (verify)")
     harness.add_argument("--junit-jar", default=None,
                          help="JUnit console launcher (default: XRAY_JUNIT_JAR or build/tools)")
+    harness.add_argument("--engine", choices=["auto", "maven", "junit"], default="auto",
+                         help="verify engine: offline Maven when available, else JUnit")
+    harness.add_argument("--signing-key", default=os.environ.get("XRAY_SIGNING_KEY") or None,
+                         help="local keyfile used to verify the snapshot and re-sign evidence")
 
     generate = sub.add_parser("generate", help="emit Spring Boot services")
     generate.add_argument("--snapshot", required=True)
     generate.add_argument("--out", required=True)
     generate.add_argument("--no-llm", action="store_true")
+    generate.add_argument("--signing-key", default=os.environ.get("XRAY_SIGNING_KEY") or None,
+                          help="local keyfile used to verify the snapshot and re-sign evidence")
+
+    export = sub.add_parser("export", help="write a portable snapshot ZIP")
+    export.add_argument("--snapshot", required=True)
+    export.add_argument("--out", required=True, help="destination .zip archive")
 
     serve = sub.add_parser("serve", help="serve the X-Ray dashboard")
     serve.add_argument("--snapshot", required=True)
@@ -42,6 +54,11 @@ def main(argv: list[str] | None = None) -> int:
         default=os.environ.get("XRAY_API_TOKEN") or None,
         help="require this bearer token on /api/* (default: XRAY_API_TOKEN)",
     )
+    serve.add_argument(
+        "--signing-key",
+        default=os.environ.get("XRAY_SIGNING_KEY") or None,
+        help="local keyfile used to verify signed snapshots and evidence",
+    )
 
     args = parser.parse_args(argv)
     if args.command is None:
@@ -49,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if args.command == "analyze":
-        result = pipeline.analyze(Path(args.path), Path(args.out))
+        result = pipeline.analyze(Path(args.path), Path(args.out), signing_key=args.signing_key)
         print(f"snapshot: {result['snapshot']} sha256={result['sha256']}")
         print(f"programs: {result['programs']}")
         return 0
@@ -58,15 +75,18 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "emit":
             if not args.out:
                 parser.error("harness emit requires --out")
-            written = pipeline.harness_emit(Path(args.snapshot), Path(args.out))
+            written = pipeline.harness_emit(
+                Path(args.snapshot), Path(args.out), signing_key=args.signing_key
+            )
             for path in written:
                 print(f"test: {path}")
             return 0
 
         if not (args.java and args.tests):
             parser.error("harness verify requires --java and --tests")
-        report = pipeline.junit_gate(
-            Path(args.snapshot), Path(args.java), Path(args.tests), jar=args.junit_jar
+        report = pipeline.build_gate(
+            Path(args.snapshot), Path(args.java), Path(args.tests),
+            engine=args.engine, jar=args.junit_jar, signing_key=args.signing_key,
         )
         print(f"junit: mode={report['mode']} ok={report['ok']} tests={report['tests']} "
               f"failures={report['failures']} errors={report['errors']}")
@@ -77,9 +97,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if report["ok"] else 1
 
     if args.command == "generate":
-        written = pipeline.generate(Path(args.snapshot), Path(args.out), gateway=None)
+        written = pipeline.generate(
+            Path(args.snapshot), Path(args.out), gateway=None, signing_key=args.signing_key
+        )
         for path in written:
             print(f"service: {path}")
+        return 0
+
+    if args.command == "export":
+        from xray.portable import export_archive
+
+        archive = export_archive(Path(args.snapshot), Path(args.out))
+        print(f"archive: {archive}")
         return 0
 
     if args.command == "serve":
@@ -91,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.snapshot),
             Path(args.java) if args.java else None,
             token=args.token or None,
+            signing_key=args.signing_key,
         )
         uvicorn.run(
             application,

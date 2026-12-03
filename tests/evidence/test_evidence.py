@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from xray import pipeline
+from xray.harness.evidence import build_evidence
 
 ROOT = Path(__file__).resolve().parents[2]
 FX = ROOT / "fixtures/carddemo"
@@ -126,3 +127,47 @@ def test_pack_contains_no_absolute_workspace_path(built):
     assert str(FX.as_posix()) not in text
     assert "C:/Users/" not in text
     assert "\\\\Users\\\\" not in text
+
+
+def test_snapshot_equivalence_junit_is_structured_not_a_placeholder(tmp_path):
+    snapshot = tmp_path / "snap"
+    pipeline.analyze(FX, snapshot)
+    data = json.loads((snapshot / "snapshot.json").read_text(encoding="utf-8"))
+    junit = data["equivalence"]["junit"]
+    assert isinstance(junit, dict), junit
+    assert junit["mode"] == "not-run"
+    assert junit["tests"] == 0
+    assert junit["passed"] == 0
+
+
+def test_pack_projects_junit_execution_telemetry(built):
+    _, snapshot, _ = built
+    document = json.loads((snapshot / "snapshot.json").read_text(encoding="utf-8"))
+    report = {
+        "mode": "junit",
+        "ok": True,
+        "tests": 10,
+        "passed": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration_seconds": 0.271,
+        "suites": ["CBACT04CEquivalenceTest", "CBTRN02CEquivalenceTest"],
+        "programs_expected": ["CBACT04C", "CBTRN02C"],
+        "programs_executed": ["CBACT04C", "CBTRN02C"],
+        "vector_counts": {
+            "CBACT04C": {"expected": 8, "executed": 8, "passed": 8},
+            "CBTRN02C": {"expected": 2, "executed": 2, "passed": 2},
+        },
+    }
+    evidence = build_evidence(None, document, junit=report)
+    junit = evidence["equivalence"]["junit"]
+    assert isinstance(junit, dict), junit
+    assert junit["mode"] == "junit"
+    assert junit["ok"] is True
+    assert junit["tests"] == 10
+    assert junit["passed"] == 10
+    assert junit["failed"] == 0
+    assert junit["skipped"] == 0
+    assert junit["duration_seconds"] == 0.271
+    assert junit["vector_counts"]["CBACT04C"]["passed"] == 8

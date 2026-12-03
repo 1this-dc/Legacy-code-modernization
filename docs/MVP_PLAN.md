@@ -126,6 +126,13 @@ parity vectors through the interpreter, then writes:
 - `evidence.json` and `evidence.json.sha256` — audit pack without absolute paths
   or timestamps, so identical trees produce byte-identical evidence.
 
+**Snapshot format migration (0.2.0).** The strict schema rejects snapshots
+written by 0.1.x that contain an absolute `root` field or omit embedded
+`source`/`ir` data. Re-run `xray analyze` over the source tree to produce a
+portable 0.2.0 snapshot, then re-export any `.zip` archive. Signed artifacts
+remain bound to their exact bytes: verify them with the original key before
+migrating, and re-sign the regenerated snapshot and evidence with `--signing-key`.
+
 **Parity flow.** `fixtures/carddemo/expected/parity_vectors.csv` is the
 authoritative matrix. It currently covers `CBACT04C` account-file records and
 `CBTRN02C` DB2 `ACCT` rows: 6 case runs, 10 field vectors and 3 distinct fields
@@ -135,12 +142,20 @@ without the source tree.
 `fields_compared` is the size of that distinct-field set; it is not a PIC-item
 count and cannot be inflated by repeating one field.
 
-**JUnit gate.** `xray harness verify --snapshot SNAP --java JAVA --tests TESTS
-[--junit-jar JAR]` compiles the emitted services together with every
-`*EquivalenceTest` class and executes them through the JUnit Platform console
-launcher, then writes `junit.json` and refreshes `java.junit` in the evidence
-pack. A javac error, any failure or error, zero executed tests, or a parity
-program with no executed suite makes the command exit non-zero.
+**Test gates.** `xray harness verify --snapshot SNAP --java JAVA --tests TESTS
+[--junit-jar JAR] [--engine auto|maven|junit]` stages the emitted Spring Boot
+project and runs `mvn -o test` when the offline toolchain and seeded repository
+are available; otherwise it compiles and executes the suites with the pinned
+JUnit Platform console launcher. The gate writes measured telemetry to
+`junit.json` and refreshes `java.junit` in the signed evidence pack. A javac or
+Maven error, any failure or error, zero executed tests, or a parity program with
+no executed suite makes the command exit non-zero. The gate also compares each
+program's expected field-vector count from the snapshot with the per-suite
+counts parsed from Surefire/JUnit XML; a missing, skipped or failed vector fails
+the command even when the generated suite is otherwise green. `junit.json` is
+diagnostics only and excludes Maven commands, temporary paths and raw output;
+`/api/equivalence` and `/api/overview` take telemetry from the signature-checked
+`evidence.json`, never from the mutable sidecar.
 
 The wheel ships neither a JDK nor the launcher, and the CLI never downloads one.
 Install JDK 21 (`javac` and `java` on `JAVA_HOME` or `PATH`) and fetch the pinned
@@ -158,8 +173,9 @@ gate also checks `$JAVA_HOME/lib` and `./build/tools` (where
 `build/post_verify.py` caches it). For an air-gapped estate, carry the verified
 jar across with the wheel; the gate makes no network call. A missing launcher or
 JDK reports `mode: "unavailable"` and exits non-zero, never a pass.
-`scripts/e2e.py` runs the same gate and stops with the download command above
-when the launcher is absent.
+`scripts/e2e.py` runs the same gate: it prefers offline Maven, can be pinned
+with `--engine junit`, and stops with the download command above when neither
+engine is available.
 
 **Supply chain.** Runtime and development dependencies are exact pins in
 `pyproject.toml`. `requirements.lock` is a universal, SHA-256-hashed resolution

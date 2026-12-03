@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 from xray.ir.model import walk_block
+from xray.paths import resolve_within
 
 _COPY_RE = re.compile(r"^\s*COPY\s+([A-Za-z0-9_-]+)", re.IGNORECASE | re.MULTILINE)
 _PGM_RE = re.compile(r"EXEC\s+PGM=([A-Za-z0-9_-]+)", re.IGNORECASE)
@@ -87,6 +88,8 @@ def build_graph(root: Path, programs: list[tuple[object, object]]) -> dict:
 
     jcl_programs: set[str] = set()
     for jcl in sorted((root / "jcl").glob("*.jcl")):
+        resolve_within(root, jcl.relative_to(root).as_posix(), label="jcl",
+                       must_exist=True, want_file=True)
         text = jcl.read_text(encoding="utf-8", errors="replace")
         job_match = re.search(r"^//([A-Za-z0-9_]+)\s+JOB", text, re.MULTILINE)
         job_name = (job_match.group(1) if job_match else jcl.stem).upper()
@@ -109,6 +112,8 @@ def build_graph(root: Path, programs: list[tuple[object, object]]) -> dict:
     cobol_texts = {
         path.name: path.read_text(encoding="utf-8", errors="replace")
         for path in sorted((root / "cobol").glob("*.cbl"))
+            if resolve_within(root, path.relative_to(root).as_posix(), label="copybook source",
+                              must_exist=True, want_file=True)
     }
 
     for ast, ir in programs:

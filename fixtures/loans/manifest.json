@@ -1,0 +1,26 @@
+{
+  "files": [
+    {
+      "path": "cobol/LNINT.cbl",
+      "sha256": "69569b085425ed34b2237df26ff0c63882a797086af671cedda1eb17589814e5"
+    },
+    {
+      "path": "cobol/LNMAIN.cbl",
+      "sha256": "228383f657d9dafcc5832f25f4ce7b4e4c9f3dd362134d5667d0978aa9fd0e71"
+    },
+    {
+      "path": "expected/parity_vectors.csv",
+      "sha256": "b4dd6e12029a4f71e56c34a238808488920943ee10d8375a4a3e5545074d2d39"
+    },
+    {
+      "path": "expected/tier_b_reference.json",
+      "sha256": "01d84ad12905cc0ed5a7c25e74d52b687707880060a94f6b1d887768bf43ce88"
+    },
+    {
+      "path": "NOTICE.md",
+      "sha256": "9fb388a74cf8460da66f7504c7c8517207e64a4746e8fbcdc4624d6f0be496b2"
+    }
+  ],
+  "license": "Synthetic project fixture",
+  "source": "cobol-xray commercial-loan reference corpus"
+}

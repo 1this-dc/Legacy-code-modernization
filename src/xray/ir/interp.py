@@ -81,7 +81,7 @@ class _Interp:
         self.steps = 0
 
     # -- setup -----------------------------------------------------------
-    def initialise(self, only_missing: bool = False) -> None:
+    def initialise(self, only_missing: bool = False, inputs: dict | None = None) -> None:
         for var in self.program.globals.values():
             if var.level == 88:
                 continue
@@ -100,6 +100,8 @@ class _Interp:
                 self.state[var.name] = var.value
             else:
                 self.state[var.name] = ""
+        for name, value in (inputs or {}).items():
+            self._assign(str(name).upper(), value)
 
     def _assign(self, name: str, value, rounded: bool = False) -> None:
         var = self.program.globals.get(name)
@@ -380,12 +382,13 @@ def _same(left, right) -> bool:
 
 
 def run(program: IrProgram, records: dict | None = None, db: dict | None = None,
-        programs: dict[str, IrProgram] | None = None) -> RunResult:
+        programs: dict[str, IrProgram] | None = None,
+        inputs: dict | None = None) -> RunResult:
     if program.unsupported:
         raise RuntimeError("unsupported construct blocks execution: "
                            + ", ".join(f"{u.kind}@{u.file}:{u.line}" for u in program.unsupported))
     interpreter = _Interp(program, records or {}, db if db is not None else {},
                           programs=programs)
-    interpreter.initialise()
+    interpreter.initialise(inputs=inputs)
     interpreter.execute()
     return RunResult(fields=interpreter.state, outputs={}, unsupported=list(program.unsupported))

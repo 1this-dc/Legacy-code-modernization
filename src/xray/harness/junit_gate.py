@@ -13,6 +13,7 @@ The launcher is a single standalone jar. It is looked up from ``XRAY_JUNIT_JAR``
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -22,8 +23,80 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from xray.codegen.compile_gate import javac_path, service_stub
+from xray.paths import PathEscape, resolve_within
 
 _JAR_GLOB = "junit-platform-console-standalone*.jar"
+_NOT_RUN_DETAIL = "no JUnit execution result recorded for this snapshot"
+
+
+def _int(value) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _float(value) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def junit_telemetry(report: dict | None) -> dict:
+    """Project a gate result into the compact shape the API and UI publish."""
+    if not report:
+        return {
+            "mode": "not-run",
+            "ok": False,
+            "tests": 0,
+            "passed": 0,
+            "failed": 0,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0,
+            "duration_seconds": 0.0,
+            "suites": [],
+            "programs_expected": [],
+            "programs_executed": [],
+            "vector_counts": {},
+            "detail": _NOT_RUN_DETAIL,
+        }
+    failures = _int(report.get("failures"))
+    errors = _int(report.get("errors"))
+    return {
+        "mode": str(report.get("mode", "not-run")),
+        "ok": bool(report.get("ok", False)),
+        "tests": _int(report.get("tests")),
+        "passed": _int(report.get("passed")),
+        "failed": failures + errors,
+        "failures": failures,
+        "errors": errors,
+        "skipped": _int(report.get("skipped")),
+        "duration_seconds": round(_float(report.get("duration_seconds")), 6),
+        "suites": list(report.get("suites") or []),
+        "programs_expected": list(report.get("programs_expected") or []),
+        "programs_executed": list(report.get("programs_executed") or []),
+        "vector_counts": report.get("vector_counts") or {},
+        "detail": str(report.get("detail", "")),
+    }
+
+
+def read_junit_telemetry(snapshot_dir: Path) -> dict:
+    """Read ``junit.json`` beside a snapshot; absent or invalid means not-run."""
+    try:
+        path = resolve_within(snapshot_dir, "junit.json", label="junit telemetry")
+    except (PathEscape, OSError, ValueError):
+        return junit_telemetry(None)
+    if not path.is_file():
+        return junit_telemetry(None)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return junit_telemetry(None)
+    if not isinstance(data, dict):
+        return junit_telemetry(None)
+    return junit_telemetry(data)
 
 
 @dataclass
@@ -35,20 +108,30 @@ class JunitReport:
     failures: int = 0
     errors: int = 0
     skipped: int = 0
+    duration_seconds: float = 0.0
     suites: list[str] = field(default_factory=list)
+    suite_results: dict[str, dict] = field(default_factory=dict)
     detail: str = ""
     output: str = ""
+    compiled: bool = False
+    command: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict:
         return {
             "mode": self.mode,
             "ok": self.ok,
+            "compiled": self.compiled,
+            "command": list(self.command),
             "tests": self.tests,
             "passed": self.passed,
             "failures": self.failures,
             "errors": self.errors,
             "skipped": self.skipped,
+            "duration_seconds": round(self.duration_seconds, 6),
             "suites": list(self.suites),
+            "suite_results": {
+                name: dict(values) for name, values in self.suite_results.items()
+            },
             "detail": self.detail,
             "output": self.output[-4000:],
         }
@@ -87,25 +170,50 @@ def java_path() -> str | None:
     return shutil.which("java")
 
 
-def _read_reports(directory: Path) -> tuple[int, int, int, int, list[str]]:
-    tests = failures = errors = skipped = 0
-    suites: list[str] = []
+def _read_reports(directory: Path) -> tuple[int, int, int, int, list[str], dict[str, dict], float]:
+    suite_results: dict[str, dict] = {}
+    duration = 0.0
     for path in sorted(directory.rglob("TEST-*.xml")):
         try:
             root = ElementTree.parse(path).getroot()
         except ElementTree.ParseError:
             continue
-        tests += int(root.get("tests", 0))
-        failures += int(root.get("failures", 0))
-        errors += int(root.get("errors", 0))
-        skipped += int(root.get("skipped", 0))
+        duration += _float(root.get("time"))
         # The XML root is one engine ("JUnit Jupiter"); the class that actually
-        # ran is on each testcase.
+        # ran is on each testcase, so per-suite counts come from there.
         for case in root.iter("testcase"):
             classname = case.get("classname") or ""
-            if classname:
-                suites.append(classname.rsplit(".", 1)[-1])
-    return tests, failures, errors, skipped, sorted(set(suites))
+            if not classname:
+                continue
+            name = classname.rsplit(".", 1)[-1]
+            entry = suite_results.setdefault(
+                name,
+                {
+                    "tests": 0,
+                    "passed": 0,
+                    "failures": 0,
+                    "errors": 0,
+                    "skipped": 0,
+                    "duration_seconds": 0.0,
+                },
+            )
+            entry["tests"] += 1
+            entry["duration_seconds"] += _float(case.get("time"))
+            if case.find("failure") is not None:
+                entry["failures"] += 1
+            elif case.find("error") is not None:
+                entry["errors"] += 1
+            elif case.find("skipped") is not None:
+                entry["skipped"] += 1
+
+    tests = sum(entry["tests"] for entry in suite_results.values())
+    failures = sum(entry["failures"] for entry in suite_results.values())
+    errors = sum(entry["errors"] for entry in suite_results.values())
+    skipped = sum(entry["skipped"] for entry in suite_results.values())
+    for entry in suite_results.values():
+        entry["passed"] = entry["tests"] - entry["failures"] - entry["errors"] - entry["skipped"]
+        entry["duration_seconds"] = round(entry["duration_seconds"], 6)
+    return tests, failures, errors, skipped, sorted(suite_results), suite_results, round(duration, 6)
 
 
 def run_junit(services: list[Path], tests: list[Path], jar: str | Path | None = None,
@@ -152,6 +260,7 @@ def run_junit(services: list[Path], tests: list[Path], jar: str | Path | None = 
                 ok=False,
                 detail=f"javac exited {compiled.returncode} before any test ran",
                 output=(compiled.stdout or "") + (compiled.stderr or ""),
+                compiled=False,
             )
 
         reports = work / "reports"
@@ -166,7 +275,7 @@ def run_junit(services: list[Path], tests: list[Path], jar: str | Path | None = 
             capture_output=True, text=True, timeout=timeout,
         )
         output = (executed.stdout or "") + (executed.stderr or "")
-        tests_run, failures, errors, skipped, suites = _read_reports(reports)
+        tests_run, failures, errors, skipped, suites, suite_results, duration = _read_reports(reports)
         ok = (
             executed.returncode == 0
             and tests_run > 0
@@ -181,10 +290,14 @@ def run_junit(services: list[Path], tests: list[Path], jar: str | Path | None = 
             failures=failures,
             errors=errors,
             skipped=skipped,
+            duration_seconds=duration,
             suites=suites,
+            suite_results=suite_results,
             detail=(
-                f"JUnit executed {tests_run} case(s) across {len(suites)} class(es): "
-                f"{failures} failure(s), {errors} error(s), {skipped} skipped"
+                f"JUnit executed {tests_run} case(s) across {len(suites)} class(es) "
+                f"in {duration:.3f}s: {failures} failure(s), {errors} error(s), "
+                f"{skipped} skipped"
             ),
             output=output,
+            compiled=True,
         )
