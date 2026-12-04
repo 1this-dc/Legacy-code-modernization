@@ -1,0 +1,289 @@
+# COBOL X-Ray
+
+COBOL X-Ray reads fixed-format IBM Enterprise COBOL batch source, builds a
+program/copybook/dataset graph, runs the parsed programs against hand-authored
+equivalence vectors, and emits a Spring Boot Java project whose generated JUnit
+suites must execute green before an evidence pack is considered valid.
+
+The pipeline is deterministic: no model calls are required, every generated
+artifact is hashed, and the snapshot alone is enough to regenerate and re-test
+the Java output after the original COBOL tree is gone.
+
+**Release status: `v0.2.0-rc.1` (release candidate).**
+This is **not** a pilot release. `v0.2.0-pilot-ready` is deliberately not
+tagged: it stays blocked until the full CI workflow has run green on Linux and
+a gstack `/cso` security audit has been assessed against the release commit.
+
+---
+
+## Quickstart
+
+### Prerequisites
+
+- Python 3.11 or newer.
+- JDK 21 (`javac` is used by the compile gate and by Maven).
+- Optional: an offline Maven 3.9.9 installation plus a seeded local repository
+  for the real Spring Boot gate. See
+  [Build gates](#build-gates-engine-maven-vs-engine-junit).
+- Optional: Playwright Chromium for the browser E2E.
+
+### Install
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install .
+```
+
+For a hash-verified install from the shipped lock instead:
+
+```bash
+python -m pip install --require-hashes -r requirements.lock
+python -m pip install --no-deps .
+```
+
+### Analyze, generate, verify, serve
+
+```bash
+export JAVA_HOME=/path/to/jdk-21      # Windows: set JAVA_HOME=C:\path\to\jdk-21
+
+xray analyze fixtures/carddemo --out build/snap
+xray harness emit --snapshot build/snap --out build/java
+xray generate --snapshot build/snap --out build/java --no-llm
+xray harness verify --snapshot build/snap --java build/java --tests build/java --engine auto
+xray serve --snapshot build/snap --java build/java --port 8000
+```
+
+Open `http://127.0.0.1:8000/`. `analyze` prints the canonical snapshot digest;
+`harness verify` exits non-zero on a compile error, a single test failure or
+error, zero executed tests, or a parity program with no suite.
+
+### CLI
+
+| Command | Purpose |
+|---|---|
+| `xray analyze <path> --out <dir>` | Parse a COBOL tree into `snapshot.json`, `graph.db`, `evidence.json`, `SHA256`. |
+| `xray harness emit --snapshot <dir> --out <dir>` | Write the generated `*EquivalenceTest` suites. |
+| `xray generate --snapshot <dir> --out <dir>` | Emit the Spring Boot Maven project and service classes. |
+| `xray harness verify --snapshot <dir> --java <dir> --tests <dir> --engine {auto,maven,junit}` | Compile and execute both suites, then refresh `java.compile` and `java.junit` in the evidence pack. |
+| `xray serve --snapshot <dir> [--java <dir>] [--port 8000] [--token <token>]` | Serve the dashboard and JSON API on loopback. |
+| `xray export --snapshot <dir> --out <archive>.zip` | Write a portable snapshot archive. |
+
+`--signing-key` is accepted by `analyze`, `generate`, `harness verify` and
+`serve`; `XRAY_SIGNING_KEY` sets it for every command. `serve` also accepts
+`--token` / `XRAY_API_TOKEN` to require a bearer token on `/api/*`.
+
+### Full end-to-end check
+
+`scripts/e2e.py` is the single command that proves the whole pipeline:
+
+```bash
+export JAVA_HOME=/path/to/jdk-21
+PYTHONPATH=src python scripts/e2e.py --engine maven
+PYTHONPATH=src python scripts/e2e.py --engine junit \
+  --junit-jar build/tools/junit-platform-console-standalone-1.10.2.jar
+```
+
+It analyzes twice to prove the digest is reproducible, checks the evidence
+digest and the embedded-source assertions, regenerates, compiles the services,
+executes both equivalence suites, and asserts exactly 10 executed vectors
+(8 for `CBACT04C`, 2 for `CBTRN02C`) with zero failures, errors or skips.
+`--engine auto` (the default) uses Maven when the offline toolchain is present
+and falls back to the pinned JUnit launcher.
+
+---
+
+## Air-Gapped / Offline Verification Rules
+
+Nothing in the runtime downloads anything. The JUnit launcher, Maven, and the
+JDK are supplied by the operator and are never fetched by `xray` itself.
+
+### 1. Locked, hashed Python dependencies
+
+`requirements.lock` is generated with hashes for every resolved wheel and
+contains 765 `--hash=sha256:` entries across the universal dependency set.
+
+```bash
+python -m pip install --require-hashes -r requirements.lock
+```
+
+On a connected staging host, build a transferable wheelhouse:
+
+```bash
+python -m pip download --require-hashes -r requirements.lock -d wheelhouse
+```
+
+Copy `wheelhouse/` and the project to the air-gapped host, then install without
+any index access:
+
+```bash
+python -m pip install --no-index --find-links wheelhouse \
+  --require-hashes -r requirements.lock
+```
+
+Quick integrity check (`requirements.lock`, no network):
+
+```bash
+python -c "import pathlib; t=pathlib.Path('requirements.lock').read_text(encoding='utf-8'); n=t.count('--hash=sha256:'); assert n>=765, n; print('lock ok:', n, 'hashes')"
+```
+
+### 2. SBOM
+
+`sbom.json` is CycloneDX 1.6 with 45 components, each carrying at least one
+hashed external reference. The CI gate asserts the same invariants:
+
+```bash
+python -c "import json; d=json.load(open('sbom.json')); assert d['specVersion']=='1.6'; assert len(d['components'])>=40; missing=[c['name'] for c in d['components'] if not any(r.get('hashes') for r in c.get('externalReferences',[]))]; assert not missing, missing; print('sbom ok:', len(d['components']), 'components')"
+```
+
+### 3. Detached snapshot and evidence signatures
+
+Signatures are sidecar files (`snapshot.json.sig`, `evidence.json.sig`) that
+cover the exact bytes of their target, so pretty-printing or reordering a field
+invalidates them. Keys live in a local JSON keyfile, never in the snapshot.
+
+HMAC-SHA256 keyfile (operator-managed shared secret, at least 32 bytes):
+
+```bash
+python - <<'PY'
+import base64, json, secrets
+key = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
+json.dump({"algorithm": "hmac-sha256", "key": f"base64:{key}"},
+          open("signing-key.json", "w"), indent=2)
+PY
+```
+
+Ed25519 keyfile (a buyer can verify with a public-key-only keyfile):
+
+```bash
+python - <<'PY'
+import base64, json
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+key = Ed25519PrivateKey.generate()
+raw = key.private_bytes(serialization.Encoding.Raw,
+                        serialization.PrivateFormat.Raw,
+                        serialization.NoEncryption())
+json.dump({"algorithm": "ed25519",
+           "private_key": "base64:" + base64.b64encode(raw).decode("ascii")},
+          open("signing-key.json", "w"), indent=2)
+PY
+```
+
+Sign during analysis, then hand the snapshot and `.sig` files to the reviewer:
+
+```bash
+xray analyze fixtures/carddemo --out build/snap --signing-key signing-key.json
+xray serve --snapshot build/snap --java build/java --signing-key signing-key.json
+```
+
+Any read command verifies the sidecars when a key is configured; a missing,
+malformed or mismatched signature fails closed (`serve` returns 403 for
+evidence). A signature file whose resolved path escapes the snapshot directory
+is rejected. If a snapshot is signed and no key is configured, verification
+refuses rather than silently skipping.
+
+### Build gates: `--engine maven` vs `--engine junit`
+
+| Engine | What it proves | Requirements | Network |
+|---|---|---|---|
+| `junit` | The generated services compile with `javac` and both suites execute on the pinned JUnit console launcher. `@Service` is satisfied by the bundled annotation stub. | `junit-platform-console-standalone-1.10.2.jar` via `--junit-jar`, `XRAY_JUNIT_JAR`, or `build/tools/`. | None |
+| `maven` | The emitted project resolves the real Spring Boot and JUnit dependency graph, compiles `src/main` and `src/test`, and Surefire executes both suites from a pre-seeded repository. | Maven 3.9.9 plus a seeded local repository; discovered via `XRAY_MAVEN` / `MAVEN_HOME` / `build/tools/apache-maven-*`, and `XRAY_MAVEN_REPO` / `build/tools/m2`. | None: every invocation passes `-o` and an explicit `-Dmaven.repo.local`. |
+| `auto` | Maven when launcher and repository are both present, otherwise JUnit. | — | — |
+
+Pinned artifacts:
+
+- JUnit console launcher 1.10.2
+  `https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/1.10.2/junit-platform-console-standalone-1.10.2.jar`
+  SHA-256 `a1de557821293ce903c213c694165fff532cf92081bac4238b9e05b35f04f43f`
+- Apache Maven 3.9.9
+  `https://archive.apache.org/dist/maven/maven-3/3.9.9/binaries/apache-maven-3.9.9-bin.tar.gz`
+  SHA-512 `a555254d6b53d267965a3404ecb14e53c3827c09c3b94b5678835887ab404556bfaf78dcfe03ba76fa2508649dca8531c74bca4d5846513522404d48e8c4ac8b`
+
+To seed the offline Maven repository on a connected host, run the generated
+project once without `-o` against the target cache:
+
+```bash
+mvn -B -ntp -Dmaven.repo.local="$PWD/build/tools/m2" -f build/java/pom.xml test
+```
+
+After that, `--engine maven` runs fully offline. A missing artifact fails the
+gate loudly instead of being downloaded mid-run.
+
+---
+
+## Current Scope & Known Boundaries
+
+### Supported
+
+- Fixed-format IBM Enterprise COBOL V6 batch source: `IDENTIFICATION`,
+  `ENVIRONMENT`, `DATA` and `PROCEDURE` divisions; level numbers `01`–`88`;
+  `PIC` with `9 A X S V P`; `USAGE DISPLAY`, `COMP`, `COMP-3`, `COMP-1`,
+  `COMP-2`; `OCCURS`, `REDEFINES`, `88` condition names.
+- Statements: `MOVE`, `MOVE CORRESPONDING`, `COMPUTE ... [ROUNDED] [ON SIZE
+  ERROR]`, `ADD`/`SUBTRACT`/`MULTIPLY`/`DIVIDE` with `GIVING` and `ROUNDED`,
+  `IF`/`ELSE`, `EVALUATE`, `PERFORM [THRU]` with `TIMES` and `UNTIL`, `GO TO`,
+  `CALL`, `OPEN`/`CLOSE`/`READ`/`WRITE`/`REWRITE`, `ACCEPT`/`DISPLAY`,
+  `INITIALIZE`, `STRING`/`UNSTRING`, `INSPECT`, `STOP RUN`, `EXIT`.
+- `COPY ... REPLACING` copybook expansion, per-program unsupported-construct
+  reporting, program/copybook/dataset/DB2-table graph, dead-paragraph findings
+  and cited business rules.
+- Deterministic Decimal semantics with an explicit `RoundingMode` on every
+  generated money receiver.
+- Snapshot portability: source text is embedded and the host root is replaced
+  with `<ROOT>`, so the dashboard and regeneration work from the archive alone.
+
+### Bounded or out of scope
+
+- **CICS is out of scope.** `EXEC CICS` blocks are captured and reported as
+  unsupported constructs; they are never silently skipped.
+- **DB2 / `EXEC SQL` is inventoried, not executed.** SQL blocks are recognized
+  and surfaced in coverage and the graph, but there is no SQL runtime, no
+  DCLGEN, and no database connection.
+- **JCL, VSAM/QSAM and GDG are inventory-level.** They contribute program and
+  dataset edges to the graph; the interpreter does not execute job control or
+  real dataset I/O.
+- **`GO TO` and `CALL` are bounded.** Fixture-style intra-program flow and the
+  in-corpus subprogram call are exercised; `ALTER`, arbitrary computed `GO TO`,
+  and external/dynamic `CALL` targets are not.
+- **File I/O is modeled, not backed by real files.** Record reads and writes
+  follow the fixture semantics; production file systems and record layouts are
+  not emulated.
+- **The Java emitter is not a bootable application.** It emits service classes
+  plus a Maven project that compiles and tests against real Spring Boot
+  dependencies. It does not scaffold `@SpringBootApplication`, controllers or
+  runtime wiring.
+- **The corpus is small.** The shipped fixture is three CardDemo programs; a
+  second in-repo loans corpus exercises `CALL`. Neither is estate-scale
+  evidence, and GnuCOBOL (`cobc`) is not installed here, so the Tier B oracle
+  has not run on this host.
+- **Authentication is opt-in and API-only.** Bearer auth covers `/api/*`; the
+  MCP server has no authentication; there are no structured audit events,
+  retention or purge controls yet.
+- **Host-limited test skips.** Nine tests need symlink privileges that the
+  current Windows policy denies; they are skipped, not passed. The browser
+  suites require Playwright Chromium.
+- **CI is defined but has not run on a hosted runner.** The repository has no
+  remote. The workflow and every one of its commands were exercised locally,
+  but the first Linux run and the `/cso` audit are still pending.
+
+---
+
+## Verification
+
+```bash
+export JAVA_HOME=/path/to/jdk-21
+export PYTHONPATH=src
+
+python -m pytest -o addopts="" -q                     # full suite
+python scripts/e2e.py --engine maven                  # real offline Spring Boot gate
+python scripts/e2e.py --engine junit \
+  --junit-jar build/tools/junit-platform-console-standalone-1.10.2.jar
+
+xray serve --snapshot build/snap --java build/java --port 8017 &
+XRAY_BROWSER=chromium XRAY_BASE_URL=http://127.0.0.1:8017 python scripts/e2e_browser.py
+```
+
+Last recorded local run: **251 passed, 9 skipped** on the Python suite,
+**10/10** vectors in both Maven and JUnit engines, and **18 browser assertions**
+(17 checks plus one informational note, 0 failures).

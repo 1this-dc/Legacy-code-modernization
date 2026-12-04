@@ -15,6 +15,8 @@ env:
   PYTHONUNBUFFERED: "1"
   JUNIT_VERSION: "1.10.2"
   JUNIT_SHA256: "a1de557821293ce903c213c694165fff532cf92081bac4238b9e05b35f04f43f"
+  MAVEN_VERSION: "3.9.9"
+  MAVEN_SHA512: "a555254d6b53d267965a3404ecb14e53c3827c09c3b94b5678835887ab404556bfaf78dcfe03ba76fa2508649dca8531c74bca4d5846513522404d48e8c4ac8b"
 
 jobs:
   verify:
@@ -66,6 +68,28 @@ jobs:
           print(f"lock+sBOM ok: {len(sbom['components'])} components, all hashed")
           PY
 
+      - name: Fetch pinned Maven
+        run: |
+          mkdir -p build/tools
+          TARBALL="build/tools/apache-maven-${MAVEN_VERSION}-bin.tar.gz"
+          curl -fL --retry 3 --retry-delay 2 -o "$TARBALL" \
+            "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz"
+          echo "${MAVEN_SHA512}  ${TARBALL}" | sha512sum -c -
+          tar -xzf "$TARBALL" -C build/tools
+          build/tools/apache-maven-${MAVEN_VERSION}/bin/mvn -v
+
+      - name: Warm the offline Maven repository
+        env:
+          PYTHONPATH: src
+        run: |
+          rm -rf build/maven-warm
+          python -m xray analyze fixtures/carddemo --out build/maven-warm/snap
+          python -m xray harness emit --snapshot build/maven-warm/snap --out build/maven-warm/java
+          python -m xray generate --snapshot build/maven-warm/snap --out build/maven-warm/java --no-llm
+          build/tools/apache-maven-${MAVEN_VERSION}/bin/mvn -B -ntp \
+            -Dmaven.repo.local="$PWD/build/tools/m2" \
+            -f build/maven-warm/java/pom.xml test
+
       - name: Install Playwright Chromium
         run: python -m playwright install --with-deps chromium
 
@@ -87,6 +111,11 @@ jobs:
         run: >-
           python scripts/e2e.py --engine junit
           --junit-jar "build/tools/junit-platform-console-standalone-${JUNIT_VERSION}.jar"
+
+      - name: Offline Maven Spring Boot gate
+        env:
+          PYTHONPATH: src
+        run: python scripts/e2e.py --engine maven | tee build/e2e-maven.log
 
       - name: Build wheel
         run: python -m pip wheel . --no-deps --wheel-dir dist
@@ -187,3 +216,4 @@ jobs:
             build/ci-snap/evidence.json
             build/ci-serve.log
             build/ci-browser.log
+            build/e2e-maven.log

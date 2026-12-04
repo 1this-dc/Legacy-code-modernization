@@ -91,6 +91,46 @@ def test_maven_gate_runs_offline_and_executes_all_vectors(tmp_path):
     assert evidence["equivalence"]["junit"]["tests"] == 10
 
 
+def test_discovery_prefers_build_tools_without_path_or_maven_home(tmp_path, monkeypatch):
+    """A checkout's build/tools must resolve even when mvn is not on PATH.
+
+    This is the CI shape: the pinned launcher and the offline repository live
+    under build/tools while neither PATH nor MAVEN_HOME is set. The launcher is
+    created under both names so the assertions hold on Windows and Linux.
+    """
+    from xray.codegen import maven_gate
+
+    bin_dir = tmp_path / "build" / "tools" / "apache-maven-3.9.9" / "bin"
+    bin_dir.mkdir(parents=True)
+    for name in ("mvn", "mvn.cmd"):
+        (bin_dir / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    repository = tmp_path / "build" / "tools" / "m2"
+    (repository / "org" / "apache").mkdir(parents=True)
+
+    monkeypatch.setattr(maven_gate, "_ROOT", tmp_path)
+    monkeypatch.delenv("XRAY_MAVEN", raising=False)
+    monkeypatch.delenv("XRAY_MAVEN_REPO", raising=False)
+    monkeypatch.delenv("MAVEN_HOME", raising=False)
+    monkeypatch.setenv("PATH", "")
+
+    found = maven_gate.find_maven()
+    assert found is not None, "build/tools Maven must be found without PATH or MAVEN_HOME"
+    assert found.parent == bin_dir
+    assert found.name in {"mvn", "mvn.cmd"}
+    assert maven_gate.find_maven_repo() == repository
+
+
+def test_explicit_maven_override_wins_over_project_tooling(tmp_path, monkeypatch):
+    from xray.codegen import maven_gate
+
+    custom = tmp_path / "custom-maven" / "mvn"
+    custom.parent.mkdir(parents=True)
+    custom.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+
+    monkeypatch.setenv("XRAY_MAVEN", str(custom))
+    assert maven_gate.find_maven() == custom
+
+
 def test_maven_gate_runs_the_second_corpus_and_call_subprogram(tmp_path):
     from xray.codegen.maven_gate import find_maven, find_maven_repo
 

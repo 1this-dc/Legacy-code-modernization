@@ -1,0 +1,103 @@
+# COBOL X-Ray — Post-Remediation Audit Scorecard
+
+**Verification date:** 4 Dec 2026
+
+**Scope:** parser, graph, interpreter, Java emitter, offline Maven and JUnit execution gates, packaging, snapshot signing, spec fidelity, release engineering
+
+**Result:** PASS — 251 passed, 9 host-limited skips; Maven gate 10/10; browser E2E 18 assertions, 0 failures
+
+> Supersedes the interim short audit. The older short report's **133 passed / 1 failed / 1 skipped** result and its grades describe the **Before** state.
+
+## Verification evidence
+
+| Gate | What ran | Result |
+|---|---|---|
+| Full Python suite | `PYTHONPATH=src python -m pytest -o addopts="" -q` with `XRAY_REQUIRE_BROWSER=1` and JDK 21 | **251 passed, 9 skipped, 0 failed** (79.00 s) |
+| Maven discovery tests | `tests/codegen/test_maven_gate.py` | **5 passed**, including PATH-less `build/tools` resolution and the explicit override |
+| Offline Maven Spring Boot gate | `scripts/e2e.py --engine maven` → `mvn -o -B -ntp test` | **BUILD SUCCESS**, Surefire **10/10**, 0 failures/errors/skips, 4.43 s |
+| JUnit execution | `scripts/e2e.py --engine junit` → console launcher 1.10.2 | **10/10**, CBACT04C + CBTRN02C, 0 failures/errors |
+| Wheel | `pip wheel . --no-deps` | `cobol_xray-0.2.0-py3-none-any.whl` |
+| Installed CLI | `analyze` → `harness emit` → `generate --no-llm` → `harness verify` → `serve` | 3 programs, 3 services, 2 suites, gate green |
+| Browser E2E | 18 Playwright assertions against the served dashboard | **17 checks pass + 1 informational note**, 0 failures, no console errors |
+| Browser bearer auth | `tests/e2e/test_browser_auth.py` | **401 → token prompt → 200**, session-only token storage |
+| Snapshot signatures | HMAC-SHA256 and Ed25519 sidecars | sign, verify and tamper-reject covered |
+| Lock and SBOM | CI integrity script | **765** hashed lock entries; **45** SBOM components, all hashed |
+| Determinism | Maven and JUnit runs over the same analysis | `2e7a23542970d6964c0fe8b3a84fbf375ff8800f201fe8e17f37498fb5a5de99` unchanged |
+| Snapshot portability | Embedded source and scrubbed host root | dashboard source and regeneration work without the COBOL tree |
+
+The 9 skips are all symlink-privilege tests (`tests/security/test_sec08_paths.py` ×8, `tests/mcp/test_malformed.py` ×1) that this Windows policy denies; none is a product failure. No test is skipped for Maven: the offline toolchain is present, so both real-Maven integration tests execute.
+
+## Audit Scorecard
+
+| Dimension | Before | After | Basis for the After grade |
+|---|---:|---:|---|
+| **Parser** | C− | **B+** | Hand-written fixed-format parser handles `IF`/`EVALUATE` bodies, `PERFORM ... THRU`, `GO TO`, comparisons and mainline structure. Still a deliberately scoped subset, not a general COBOL grammar. |
+| **Graph** | C− | **B+** | `graph.db` is written from the same parsed IR, with programs, nodes, edges, paragraph edges, dead findings and rules. One fixture corpus is not an estate-scale test. |
+| **Interpreter** | D | **B** | Control flow, paragraph fall-through, `PERFORM THRU`, `GO TO` and Decimal truncation/`ROUNDED` semantics are exercised by the suite and parity vectors. `CALL` and full DB2/file runtime behavior remain bounded. |
+| **Java Emitter** | D | **B+** | The emitted project now resolves real Spring Boot and JUnit dependencies and both suites execute green under Surefire (`mvn -o test`, 10/10). It is still not a bootable application, and `CALL`, file I/O and DB2 targets remain bounded. |
+| **Packaging** | D | **A−** | Wheel contains package data, both console scripts and runtime dependencies; a fresh venv can analyze, generate, emit, verify and serve. The lock is hashed and an SBOM ships. The minus is no signed wheel or container provenance. |
+| **Spec Fidelity** | D | **B+** | Evidence pack, canonical hash, `no-store`, signed snapshots and evidence, `/api/evidence`, `/api/dead`, `/api/rules`, a dashboard that reads JUnit from signed evidence, and a browser-tested 401 → token → 200 flow. MCP authentication and audit events remain open. |
+| **Repo Hygiene** | F | **B** | Committed baseline, `v0.2.0-rc.1`, a root README, ignore rules and a full CI workflow. The workflow has never run on a hosted runner because the repo has no remote, and the CSO audit is still unassessed. |
+
+**Overall:** the engine is a verifiable release candidate. Parity is exercised twice — by the Python interpreter and by a real offline Maven build of both generated suites — and the snapshot replays without the COBOL tree. The weakest link is no longer runtime correctness but **operational release evidence**: the first hosted Linux CI run and an assessed `/cso` audit. Until both exist, `v0.2.0-pilot-ready` must stay untagged.
+
+## What changed in this pass
+
+- **The Spring build is real and offline.** `--engine maven` resolves the actual dependency graph from a seeded repository, compiles `src/main` and `src/test`, and lets Surefire execute both suites with `-o`; the run reports `BUILD SUCCESS` and 10/10 vectors.
+- **Maven discovery is deterministic.** `build/tools/apache-maven-*` and `build/tools/m2` win over PATH and `~/.m2`, and a regression test exercises that layout without PATH or `MAVEN_HOME`.
+- **CI runs the whole pipeline.** Pinned Maven and JUnit, a seeded offline repository, the full pytest suite, the JUnit gate, the Maven gate, the wheel install and the browser E2E are all steps in `.github/workflows/ci.yml`.
+- **Supply chain is pinned.** `requirements.lock` carries 765 hashes and `sbom.json` has 45 hashed components; CI verifies both before running anything.
+- **Snapshots and evidence are signed.** HMAC-SHA256 and Ed25519 detached sidecars are verified on read and fail closed; the dashboard serves source from the embedded snapshot, not from the build host.
+- **The gate counts vectors.** Both engines must execute exactly 8 + 2 vectors, and a suite that drops cases now fails instead of staying green.
+- **Browser auth is exercised.** A dedicated Playwright test (`tests/e2e/test_browser_auth.py`) drives the real 401 → token prompt → 200 lifecycle and asserts session-only token storage; the dashboard E2E adds 18 assertions with zero failures.
+- **Release mechanics exist.** README, quickstart, offline rules, the relative-path evidence fix and the annotated `v0.2.0-rc.1` tag are in the repository.
+
+## Remaining limitations
+
+1. **The workflow has never run on a hosted runner.** The repository has no remote. Every command was exercised locally on Windows, but the first Linux CI run is still pending and is a pilot gate.
+2. **CSO is not assessed.** The gstack `/cso` launcher could not be built on this host (no Visual Studio 2022 Build Tools), and current gstack HEAD no longer ships it. Run the audit on a Linux runner against the release commit before tagging `-pilot-ready`.
+3. **The Java output is not a bootable Spring Boot application.** It compiles and tests against real dependencies, but it emits service classes and a Maven project, not `@SpringBootApplication`, controllers or runtime wiring.
+4. **The Maven repository must be seeded online once.** The gate itself never downloads, but an air-gapped host needs a pre-populated `build/tools/m2` (or `XRAY_MAVEN_REPO`).
+5. **One fixture corpus.** Three CardDemo programs plus a small loans corpus for `CALL`; GnuCOBOL (`cobc`) is absent here, so the Tier B oracle has not run. There is no estate-scale evidence.
+6. **`GO TO`, `CALL`, file I/O and DB2 are bounded.** CICS is out of scope and reported; `EXEC SQL` is inventoried but not executed; JCL/VSAM/QSAM/GDG are inventory-level only.
+7. **Authentication and operations are incomplete.** Bearer auth is opt-in for `/api/*`; MCP has no authentication; structured audit events, retention/purge controls (SEC-03, SEC-09) and response caps/pagination (SEC-10) are still open.
+8. **Nine tests are host-limited.** Windows symlink policy denies the privilege those tests need, so they skip rather than pass.
+
+## Reproduction
+
+```bash
+export JAVA_HOME="$PWD/build/tools/jdk-21.0.13.1+2"
+export PYTHONPATH=src
+python -m pytest -o addopts="" -q
+python scripts/e2e.py --engine maven
+python scripts/e2e.py --engine junit \
+  --junit-jar build/tools/junit-platform-console-standalone-1.10.2.jar
+python -m pip wheel . --no-deps --wheel-dir dist
+```
+
+Latest artifacts: `build/e2e-maven.log`, the Maven-mode pack in `build/snap/`, the preserved JUnit-mode pack in `build/snap.junit-backup/`, and `dist/cobol_xray-0.2.0-py3-none-any.whl`.
+
+## Recommended upgrades
+
+**Release verdict:** `v0.2.0-rc.1` is technically credible as a release candidate: the build, test and signature claims are measured rather than asserted. It is not a pilot release. Pilot tagging stays blocked until the full workflow runs green on Linux and `/cso` is assessed and triaged.
+
+| Priority | Upgrade | Why it matters | Effort |
+|---|---|---|---|
+| P0 | Run the full workflow on a hosted Linux runner | The YAML is validated and mirrored locally, but no hosted run exists; this is the remaining release evidence. | S |
+| P0 | Assess `/cso` against the release commit | An unassessed security review blocks any pilot tag, by policy. | M |
+| P1 | Add an estate corpus or the GnuCOBOL Tier B oracle | Three CardDemo programs plus a loans fixture cannot establish estate-scale behavior. | L |
+| P1 | Authenticate MCP and add audit/retention controls | SEC-03 and SEC-09 are production blockers; MCP currently has no auth. | M |
+| P2 | Add signed wheel or container provenance | The wheel is reproducible but not signed and has no OCI artifact. | M |
+| P2 | Add response caps and pagination to the API | SEC-10; matters more as estates grow. | S–M |
+| P2 | Split `MVP_PLAN.md` into spec/architecture vs historical roadmap | A 1,334-line mixed document is hard to review and easy to cite incorrectly. | S |
+
+### Keep as-is
+
+The deterministic no-LLM path, explicit `RoundingMode` on every receiver, hand-authored Tier A vectors, the hashed evidence pack and loopback-only binding are the product's differentiators. Do not trade them for broader COBOL coverage or UI features.
+
+### Suggested release gates
+
+- **v0.2.0-rc.1 (this commit):** release candidate only. Maven and JUnit gates green, browser E2E 18 assertions with 0 failures, hashed lock and SBOM, signed snapshots. No pilot claim.
+- **v0.2.0-pilot-ready is blocked.** Recreate it only after (1) the full workflow runs green on a hosted Linux runner and (2) a `/cso` audit against the release commit completes with findings triaged. The earlier `-pilot-ready` tag was deleted for exactly this reason; do not recreate it early.
+- **v0.3.0 (production-candidate):** estate corpus, MCP authentication, SEC-03/SEC-09 audit and retention controls, API caps, signed artifacts.
+- **Estate proof:** a second corpus with real `GO TO`, `CALL`, file I/O and DB2 paths before any claim beyond the shipped fixtures.
