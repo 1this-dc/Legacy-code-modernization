@@ -217,3 +217,113 @@ jobs:
             build/ci-serve.log
             build/ci-browser.log
             build/e2e-maven.log
+
+  security-audit:
+    name: CSO static security audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Claude Code
+        run: |
+          npm install -g @anthropic-ai/claude-code@2.1.284
+          claude --version
+
+      - name: Install pinned gstack and build the CSO launcher
+        env:
+          GSTACK_STRICT_BUILD: "1"
+        run: |
+          git clone --depth 1 --branch v1.99.5.0 https://github.com/garrytan/gstack.git "$HOME/.local/share/gstack"
+          cd "$HOME/.local/share/gstack"
+          bun install --frozen-lockfile
+          ./setup --no-browser --host claude
+          test -x "$HOME/.claude/skills/gstack/bin/gstack-cso-launcher"
+
+      - name: Require an audit credential
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "::error::ANTHROPIC_API_KEY is not configured. Add it under Settings > Secrets and variables > Actions so the CSO audit can run; this job fails closed rather than reporting an unassessed repository as clean." >&2
+            exit 1
+          fi
+          echo "audit credential present"
+
+      - name: Run /cso static audit
+        env:
+          GSTACK_HOME: ${{ runner.temp }}/gstack-state
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          printf '%s\n' "/cso --code --budget 600" | \
+            claude -p --dangerously-skip-permissions --max-turns 200 --output-format text \
+            2>&1 | tee "$RUNNER_TEMP/cso-session.log"
+
+      - name: Gate on supported High/Critical findings
+        env:
+          GSTACK_HOME: ${{ runner.temp }}/gstack-state
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, sys
+
+          root = os.path.join(os.environ["GSTACK_HOME"], "security", "cso")
+          reports = sorted(glob.glob(os.path.join(root, "*", "*", "report.json")),
+                           key=os.path.getmtime)
+          if not reports:
+              print("::error::The CSO audit produced no report; treating the job as failed.")
+              sys.exit(2)
+          path = reports[-1]
+          with open(path, encoding="utf-8") as handle:
+              report = json.load(handle)
+
+          assessed = [c for c in report.get("coverage", [])
+                      if c.get("status") in ("assessed", "partial")]
+          print(f"report: {path}")
+          print(f"status: {report.get('status')}; coverage domains: {len(assessed)}; "
+                f"findings: {len(report.get('findings', []))}")
+          if report.get("status") != "finished":
+              print(f"::error::CSO run status is {report.get('status')!r}, not finished.")
+              sys.exit(3)
+          if not assessed:
+              print("::error::No coverage domain was assessed; a clean result cannot be claimed.")
+              sys.exit(4)
+
+          blocking = [f for f in report.get("findings", [])
+                      if f.get("evidence") == "supported"
+                      and f.get("severity") in ("critical", "high")]
+          for finding in blocking:
+              location = finding.get("location", {})
+              print(f"{finding.get('severity', '').upper()} {finding.get('id')} "
+                    f"{finding.get('title')} "
+                    f"({location.get('path')}:{location.get('line')})")
+          if blocking:
+              print(f"::error::{len(blocking)} supported High/Critical finding(s); "
+                    "see the cso-audit-report artifact.")
+              sys.exit(1)
+          print("CSO gate: no supported High/Critical findings.")
+          PY
+
+      - name: Upload the CSO audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cso-audit-report
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/gstack-state/security/cso
+            ${{ runner.temp }}/cso-session.log
