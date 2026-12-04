@@ -1,0 +1,79 @@
+# Security Policy
+
+COBOL X-Ray parses customer COBOL source and emits Java. It runs on the
+analyst's machine and is offline by design. This file covers how to report a
+vulnerability and exactly what the process is allowed to talk to.
+
+## Reporting a vulnerability
+
+Email **skib6279@gmail.com**.
+
+Please include:
+
+- the version (`xray` wheel version or commit SHA) and platform,
+- what you expected and what happened,
+- reproduction steps, a sample input or a proof of concept,
+- whether you intend to disclose publicly, and on what timeline.
+
+Do not open a public issue for a suspected vulnerability, and do not attach
+customer COBOL to a report — a reduced synthetic reproducer is enough.
+
+We aim to acknowledge within 3 business days and to give a triage decision
+within 10. Reporters who want credit get it in the release notes once a fix
+ships.
+
+## Supported versions
+
+| Version | Supported |
+|---|---|
+| 0.2.x | yes |
+| < 0.2 | no |
+
+Pre-1.0: fixes land on the default branch and in the next release; there are no
+backports.
+
+## Network boundary
+
+**The only code path in the package that opens a network connection is the
+optional LLM gateway, `src/xray/llm/gateway.py`.** It talks to a local Ollama
+endpoint (`http://127.0.0.1:11434` by default), and its constructor rejects any
+base URL that is not `http://127.0.0.1` or `http://localhost`, so it cannot be
+pointed at a remote host.
+
+Everything else is fully offline:
+
+- `xray analyze`, `xray harness emit`, `xray harness verify` and
+  `xray generate` make **no outbound connection at all**.
+- `scripts/e2e.py --engine maven` and `--engine junit` execute the generated
+  suites against a seeded local Maven repository and a local JUnit jar; they
+  download nothing.
+- The Tier-B oracle (`scripts/tier_b_oracle.py`) shells out to a local `cobc`.
+- `xray serve` binds `127.0.0.1` only.
+- `xray-mcp` defaults to stdio transport, and its `streamable-http` mode
+  refuses a non-loopback host.
+
+The single caller is the MCP `refactor_module` tool with `llm="local"`, which
+constructs `OllamaGateway()` for javadoc suggestions; it is off by default
+(`llm="off"`). The CLI has no LLM path at all: `xray generate` passes
+`gateway=None` unconditionally, so the whole command line is offline by
+construction. A failed gateway call raises `LLMUnavailable`; it never falls back
+to a remote service.
+
+## Data handling
+
+- Analysis runs in-process on the input tree. The snapshot embeds the parsed
+  source so a result can be regenerated after the original COBOL tree is gone.
+- There is no telemetry and no crash reporting; nothing leaves the machine.
+- Snapshots, evidence packs and signatures are written only to the output
+  directory passed on the command line.
+- The API bearer token (`--token` / `XRAY_API_TOKEN`) is held in process memory
+  and kept in `sessionStorage` by the dashboard, not `localStorage`.
+
+## Scope
+
+In scope: the parser, interpreter, Java emitter and generated Java, the HTTP API
+and dashboard, the MCP server, snapshot and evidence signature verification, and
+the wheel packaging.
+
+Out of scope: findings that require a compromised host, and the behaviour of any
+third-party service you choose to point the loopback gateway at.

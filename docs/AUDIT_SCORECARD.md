@@ -18,7 +18,7 @@
 | JUnit execution | `scripts/e2e.py --engine junit` → console launcher 1.10.2 | **10/10**, CBACT04C + CBTRN02C, 0 failures/errors |
 | Tier B GnuCOBOL oracle | `scripts/tier_b_oracle.py` → `cobc -x -std=default -fstatic-call` per vector | **12 cases / 26 fields**, cobc = hand reference = Python, Maven receipt re-checked |
 | Wheel | `pip wheel . --no-deps` | `cobol_xray-0.2.0-py3-none-any.whl` |
-| Installed CLI | `analyze` → `harness emit` → `generate --no-llm` → `harness verify` → `serve` | 3 programs, 3 services, 2 suites, gate green |
+| Installed CLI | `analyze` → `harness emit` → `generate` → `harness verify` → `serve` | 3 programs, 3 services, 2 suites, gate green |
 | Browser E2E | 18 Playwright assertions against the served dashboard | **17 checks pass + 1 informational note**, 0 failures, no console errors |
 | Browser bearer auth | `tests/e2e/test_browser_auth.py` | **401 → token prompt → 200**, session-only token storage |
 | Snapshot signatures | HMAC-SHA256 and Ed25519 sidecars | sign, verify and tamper-reject covered |
@@ -129,8 +129,8 @@ Re-checked against `HEAD` (`3ae6389`) after the Tier-B commit, then updated on 4
 - **Package URLs are still missing.** `readme`, classifiers and authors now ship, but with no remote there is no homepage or issue tracker to publish; add `[project.urls]` once the repository exists.
 - **No `--version`.** `xray --version` is rejected by argparse (`unrecognized arguments`), so a user cannot report which build is installed. Four lines plus a test.
 - **Only Python 3.13 is exercised.** `requires-python = ">=3.11"` is an untested claim; add 3.11/3.12 rows to the CI matrix. CI already installs the hashed lock on `ubuntu-latest`, so this is mostly YAML.
-- **No CHANGELOG, SECURITY or CONTRIBUTING file.** For a tool that ingests customer source code, a disclosure route matters more than a changelog.
-- **State the network boundary explicitly.** Only `src/xray/llm/gateway.py` opens a socket (`urllib.request.urlopen`); `--no-llm`, `analyze`, `generate`, `harness verify` and `serve` are fully offline. That is a selling point for a security review — put it in the README and `SECURITY.md`.
+- **`SECURITY.md` exists** (added 4 Dec 2026): disclosure contact, supported versions, the loopback-only network boundary and data handling. `CHANGELOG` and `CONTRIBUTING` are still absent.
+- **The network boundary is now documented** in `SECURITY.md`, and writing it turned up a dead switch: the CLI passed `gateway=None` unconditionally, so `--no-llm` did nothing. The flag is gone; `xray generate` is offline by construction, and the only gateway constructor is the MCP `refactor_module` tool with `llm="local"`, whose endpoint must be loopback.
 - **Tier B on Linux remains unproven.** A local WSL2 attempt on 4 Dec found `Microsoft-Windows-Subsystem-Linux`, `VirtualMachinePlatform`, `HypervisorPlatform` and `Hyper-V` all disabled (`InstallState = 2`); enabling them needs elevation plus a restart, and the elevation request was declined, so no system change was made. CI is the fastest route to Linux evidence.
 
 **Ship checklist:** license present and shipped in the wheel (done) → version policy decided → remote added → `verify` and CSO green → wheel rebuilt from `HEAD` and `twine check`ed → `v0.2.0` tagged at that commit. Everything else on this page is post-0.2.0 work.
