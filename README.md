@@ -287,3 +287,12 @@ XRAY_BROWSER=chromium XRAY_BASE_URL=http://127.0.0.1:8017 python scripts/e2e_bro
 Last recorded local run: **251 passed, 9 skipped** on the Python suite,
 **10/10** vectors in both Maven and JUnit engines, and **18 browser assertions**
 (17 checks plus one informational note, 0 failures).
+
+---
+
+## License
+
+Apache License, Version 2.0 — see [LICENSE](LICENSE). Copyright 2026 Robert Hoffmann.
+
+Third-party components keep their own copyright notices and licenses; `sbom.json`
+lists the resolved components and their hashes.

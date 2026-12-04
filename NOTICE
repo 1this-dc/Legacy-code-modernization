@@ -1,0 +1,10 @@
+COBOL X-Ray
+Copyright 2026 Robert Hoffmann
+
+This product is licensed under the Apache License, Version 2.0.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Third-party components retain their own copyright notices and licenses;
+sbom.json lists the resolved components and their hashes.

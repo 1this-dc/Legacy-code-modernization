@@ -112,3 +112,25 @@ Verified 4 Dec 2026 with GnuCOBOL 3.3-dev (user-scope Windows install) and the o
 - **Tier B oracle.** `scripts/tier_b_oracle.py` generates a fixed-format driver per vector, compiles it with the corpus via `cobc`, runs it and requires the displayed value to equal both the hand reference and the Python interpreter; it then re-checks the Maven receipt. Result: `cases=12 fields=26 python=ok java=ok`.
 - **Defect the compiler found.** The copybooks originally nested `USING` parameters at level 05, which GnuCOBOL rejects (`not level 01 or 77`); every parameter is now a standard level-01 item. The parser also stopped leaking wrapped `USING` headers into procedure bodies, and the pipeline now emits services for called programs that only have vectors.
 - **CI.** The Ubuntu job installs `gnucobol` and runs Tier B after the Maven gate, while the pytest hook skips cleanly where `cobc` is absent. The hosted run remains the first Linux execution: locally the oracle ran on GnuCOBOL 3.3-dev for Windows.
+
+## Pre-ship gate — 4 Dec 2026
+
+Re-checked against `HEAD` (`3ae6389`) after the Tier-B commit, then updated on 4 Dec 2026 when Apache-2.0 landed. The code is RC-ready; the release is not.
+
+| # | Blocker | Evidence | Action |
+|---|---|---|---|
+| ✅ | **License — resolved 4 Dec 2026** | `LICENSE` (Apache-2.0, 11,358 bytes) and `NOTICE` are in the tree; `pyproject.toml` now sets `license = "Apache-2.0"`, `license-files`, `readme`, authors and classifiers. The rebuilt wheel reports `License-Expression: Apache-2.0`, `License-File: LICENSE`, `Author: Robert Hoffmann`, `Description-Content-Type: text/markdown`, and ships `dist-info/licenses/LICENSE`. | None. Keep `license-files` in sync if the license ever changes. |
+| 1 | **Version and tag skew** | `pyproject.toml` says `0.2.0`; the annotated `v0.2.0-rc.1` sits at `2230b53`; `git describe` reports `v0.2.0-rc.1-2-g3ae6389`. Building today produces `cobol_xray-0.2.0-py3-none-any.whl`. | Do not upload `0.2.0` for the candidate. Use PEP 440 `0.2.0rc1` for a pre-release, or tag `v0.2.0` at the release commit and upload once. An RC published as `0.2.0` permanently burns the version number. |
+| 2 | **The workflow has still never run** | `git remote -v` is empty; every number in this scorecard is a local Windows run. Recommendation 7 did not change that — Tier B has only ever executed on GnuCOBOL 3.3-dev for Windows. | Add a remote, push, and see both jobs (`verify`, `CSO static security audit`) green before tagging. This is also the first true Linux execution of the corpus and the `cobc` oracle. |
+| 3 | **Stale distribution artifact** | `dist/cobol_xray-0.2.0-py3-none-any.whl` is dated **3 Dec 21:24**, so it predates both `5965e95` (CSO job) and `3ae6389` (estate proof). | Rebuild from `HEAD` after deciding item 1, run `twine check`, and attach that wheel to the release instead of the old one. |
+
+### Recommended before shipping
+
+- **Package URLs are still missing.** `readme`, classifiers and authors now ship, but with no remote there is no homepage or issue tracker to publish; add `[project.urls]` once the repository exists.
+- **No `--version`.** `xray --version` is rejected by argparse (`unrecognized arguments`), so a user cannot report which build is installed. Four lines plus a test.
+- **Only Python 3.13 is exercised.** `requires-python = ">=3.11"` is an untested claim; add 3.11/3.12 rows to the CI matrix. CI already installs the hashed lock on `ubuntu-latest`, so this is mostly YAML.
+- **No CHANGELOG, SECURITY or CONTRIBUTING file.** For a tool that ingests customer source code, a disclosure route matters more than a changelog.
+- **State the network boundary explicitly.** Only `src/xray/llm/gateway.py` opens a socket (`urllib.request.urlopen`); `--no-llm`, `analyze`, `generate`, `harness verify` and `serve` are fully offline. That is a selling point for a security review — put it in the README and `SECURITY.md`.
+- **Tier B on Linux remains unproven.** A local WSL2 attempt on 4 Dec found `Microsoft-Windows-Subsystem-Linux`, `VirtualMachinePlatform`, `HypervisorPlatform` and `Hyper-V` all disabled (`InstallState = 2`); enabling them needs elevation plus a restart, and the elevation request was declined, so no system change was made. CI is the fastest route to Linux evidence.
+
+**Ship checklist:** license present and shipped in the wheel (done) → version policy decided → remote added → `verify` and CSO green → wheel rebuilt from `HEAD` and `twine check`ed → `v0.2.0` tagged at that commit. Everything else on this page is post-0.2.0 work.
