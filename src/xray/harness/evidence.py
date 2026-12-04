@@ -88,7 +88,10 @@ def _java(java_dir: Path | None, junit: dict | None = None) -> dict:
             },
             "junit": junit_telemetry(gate),
         }
-    base = Path(java_dir)
+    # Resolve so a relative --out still yields paths relative to this base;
+    # resolve_within returns absolute paths and relative_to would otherwise
+    # mix an absolute file path with a relative base (CI passes build/ci-java).
+    base = Path(java_dir).resolve()
     services = sorted(base.rglob("*Service.java")) if base.exists() else []
     services = [
         resolve_within(base, path.relative_to(base).as_posix(), label="emitted service",

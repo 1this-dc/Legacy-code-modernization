@@ -171,3 +171,15 @@ def test_pack_projects_junit_execution_telemetry(built):
     assert junit["skipped"] == 0
     assert junit["duration_seconds"] == 0.271
     assert junit["vector_counts"]["CBACT04C"]["passed"] == 8
+
+
+def test_generate_accepts_a_relative_output_directory(tmp_path, monkeypatch):
+    """CI passes --out build/ci-java; every hashed path must stay relative."""
+    monkeypatch.chdir(tmp_path)
+    pipeline.analyze(FX, Path("snap"))
+    pipeline.harness_emit(Path("snap"), Path("java"))
+    pipeline.generate(Path("snap"), Path("java"))
+
+    evidence = json.loads((Path("snap") / "evidence.json").read_text(encoding="utf-8"))
+    assert evidence["java"]["files"]
+    assert all(not Path(entry["path"]).is_absolute() for entry in evidence["java"]["files"])
