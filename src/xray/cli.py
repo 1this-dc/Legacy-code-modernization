@@ -37,7 +37,6 @@ def main(argv: list[str] | None = None) -> int:
     generate = sub.add_parser("generate", help="emit Spring Boot services")
     generate.add_argument("--snapshot", required=True)
     generate.add_argument("--out", required=True)
-    generate.add_argument("--no-llm", action="store_true")
     generate.add_argument("--signing-key", default=os.environ.get("XRAY_SIGNING_KEY") or None,
                           help="local keyfile used to verify the snapshot and re-sign evidence")
 

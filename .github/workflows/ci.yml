@@ -91,7 +91,7 @@ jobs:
           rm -rf build/maven-warm
           python -m xray analyze fixtures/carddemo --out build/maven-warm/snap
           python -m xray harness emit --snapshot build/maven-warm/snap --out build/maven-warm/java
-          python -m xray generate --snapshot build/maven-warm/snap --out build/maven-warm/java --no-llm
+          python -m xray generate --snapshot build/maven-warm/snap --out build/maven-warm/java
           build/tools/apache-maven-${MAVEN_VERSION}/bin/mvn -B -ntp \
             -Dmaven.repo.local="$PWD/build/tools/m2" \
             -f build/maven-warm/java/pom.xml test
@@ -145,7 +145,7 @@ jobs:
         run: |
           rm -rf build/ci-snap build/ci-java build/ci-harness
           build/ci-venv/bin/xray analyze fixtures/carddemo --out build/ci-snap
-          build/ci-venv/bin/xray generate --snapshot build/ci-snap --out build/ci-java --no-llm
+          build/ci-venv/bin/xray generate --snapshot build/ci-snap --out build/ci-java
           build/ci-venv/bin/xray harness emit --snapshot build/ci-snap --out build/ci-harness
           build/ci-venv/bin/xray harness verify \
             --snapshot build/ci-snap \

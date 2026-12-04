@@ -49,7 +49,7 @@ export JAVA_HOME=/path/to/jdk-21      # Windows: set JAVA_HOME=C:\path\to\jdk-21
 
 xray analyze fixtures/carddemo --out build/snap
 xray harness emit --snapshot build/snap --out build/java
-xray generate --snapshot build/snap --out build/java --no-llm
+xray generate --snapshot build/snap --out build/java
 xray harness verify --snapshot build/snap --java build/java --tests build/java --engine auto
 xray serve --snapshot build/snap --java build/java --port 8000
 ```

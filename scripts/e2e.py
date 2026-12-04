@@ -98,7 +98,7 @@ def check_corpus(spec: dict, engine: str, jar: Path | None) -> str:
 
     run(["analyze", spec["root"], "--out", str(snapshot)])
     run(["harness", "emit", "--snapshot", str(snapshot), "--out", str(java)])
-    run(["generate", "--snapshot", str(snapshot), "--out", str(java), "--no-llm"])
+    run(["generate", "--snapshot", str(snapshot), "--out", str(java)])
 
     data = json.loads((snapshot / "snapshot.json").read_text(encoding="utf-8"))
     assert data["coverage"]["clean"], data["coverage"]["unsupported"]
@@ -123,7 +123,7 @@ def check_corpus(spec: dict, engine: str, jar: Path | None) -> str:
 
     # Re-analysis writes an analyze-only pack; regenerate so the artifact left
     # on disk carries the Java hashes and compiler verdict too.
-    run(["generate", "--snapshot", str(snapshot), "--out", str(java), "--no-llm"])
+    run(["generate", "--snapshot", str(snapshot), "--out", str(java)])
     refreshed = read_evidence(snapshot)
     assert refreshed["java"]["compile"]["ok"]
 
