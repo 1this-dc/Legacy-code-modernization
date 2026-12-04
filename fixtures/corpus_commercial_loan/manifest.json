@@ -1,0 +1,46 @@
+{
+  "files": [
+    {
+      "path": "cobol/CLAMORT.cbl",
+      "sha256": "e2c174bdfb719393dc3c54a966360cacf54be39cfdbc6496b7414873771b3180"
+    },
+    {
+      "path": "cobol/CLFEE.cbl",
+      "sha256": "ba9bb6f879e081bf3e0087a944101d6ee67b04a888c4556ed5c69f96ca0708b7"
+    },
+    {
+      "path": "cobol/CLMAIN.cbl",
+      "sha256": "9e4ca7c3f3c42465e4be6e93bd281707ef51fe3b69a4e2d444a53b83c8c539c6"
+    },
+    {
+      "path": "cobol/CLPOST.cbl",
+      "sha256": "eb91e9ac1ee1828396f99783ef00c0bc5cb5ce8d5e54b4e0819a54e0ead357fa"
+    },
+    {
+      "path": "cobol/CLRATE.cbl",
+      "sha256": "cc42a6b7d7c432b20fea86279ca81ae08578ded447f49ec8a253fc796f5dd5c4"
+    },
+    {
+      "path": "copybooks/CFLAGS.cpy",
+      "sha256": "bc000d631444d116be84aab3d760eb8e61b2a1453061c7d8ab4cb6387111f8c8"
+    },
+    {
+      "path": "copybooks/CLOAN.cpy",
+      "sha256": "1c1f0570a714552668c912b29e4986825d979c482def4840b2daeaf456b59f0a"
+    },
+    {
+      "path": "expected/parity_vectors.csv",
+      "sha256": "a0f068b5b9e8c79d47a7283a5ca7a9f71da71b1859ca158e8d451d121611d878"
+    },
+    {
+      "path": "expected/tier_b_reference.json",
+      "sha256": "02298ccefeeba2b1c28d8c61a02807988cf29de1cb1a9664c3da9c2203e3acab"
+    },
+    {
+      "path": "NOTICE.md",
+      "sha256": "4695f1b5a67e1fb1dbbdb3ec57fbcf79d6c0fb8b276b451b02f86cd1f2225e08"
+    }
+  ],
+  "license": "Synthetic project fixture",
+  "source": "cobol-xray commercial-loan estate corpus"
+}

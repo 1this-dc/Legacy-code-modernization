@@ -164,3 +164,46 @@ def test_maven_gate_runs_the_second_corpus_and_call_subprogram(tmp_path):
     }
     assert "Tests run: 11, Failures: 0" in report["output"]
     assert "BUILD SUCCESS" in report["output"]
+
+
+def test_maven_gate_runs_the_commercial_loan_estate_corpus(tmp_path):
+    from xray.codegen.maven_gate import find_maven, find_maven_repo
+
+    if find_maven() is None:
+        pytest.skip("Maven is not installed under build/tools or PATH")
+    if find_maven_repo() is None:
+        pytest.skip("offline Maven repository is not seeded")
+
+    snapshot = tmp_path / "snap"
+    project = tmp_path / "project"
+    corpus = Path(__file__).resolve().parents[2] / "fixtures/corpus_commercial_loan"
+    pipeline.analyze(corpus, snapshot)
+    pipeline.generate(snapshot, project)
+    pipeline.harness_emit(snapshot, project)
+
+    report = pipeline.maven_gate(snapshot, project)
+
+    assert report["mode"] == "maven", report
+    assert report["ok"] is True, report["output"]
+    assert report["tests"] == 26, report
+    assert report["passed"] == 26, report
+    assert report["failures"] == 0 and report["errors"] == 0, report
+    assert report["programs_executed"] == [
+        "CLAMORT", "CLFEE", "CLMAIN", "CLPOST", "CLRATE"
+    ], report["programs_executed"]
+    assert report["vector_counts"] == {
+        "CLAMORT": {"expected": 2, "executed": 2, "passed": 2},
+        "CLFEE": {"expected": 3, "executed": 3, "passed": 3},
+        "CLMAIN": {"expected": 15, "executed": 15, "passed": 15},
+        "CLPOST": {"expected": 4, "executed": 4, "passed": 4},
+        "CLRATE": {"expected": 2, "executed": 2, "passed": 2},
+    }, report["vector_counts"]
+    assert "Tests run: 26, Failures: 0" in report["output"]
+    assert "BUILD SUCCESS" in report["output"]
+
+    recorded = json.loads((snapshot / "junit.json").read_text(encoding="utf-8"))
+    assert recorded["mode"] == "maven"
+    assert recorded["tests"] == 26
+    assert recorded["programs_executed"] == [
+        "CLAMORT", "CLFEE", "CLMAIN", "CLPOST", "CLRATE"
+    ]

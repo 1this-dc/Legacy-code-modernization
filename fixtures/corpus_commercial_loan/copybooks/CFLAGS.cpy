@@ -1,0 +1,10 @@
+       01  CL-LOAN-TYPE            PIC 9.
+           88  CL-COMMERCIAL      VALUE 1.
+           88  CL-SBA             VALUE 2.
+           88  CL-CONSUMER        VALUE 3.
+       01  CL-RISK-BAND            PIC 9.
+           88  CL-LOW-RISK        VALUE 1.
+           88  CL-HIGH-RISK       VALUE 2.
+       01  CL-PAID-FLAG            PIC 9.
+           88  CL-OPEN            VALUE 0.
+           88  CL-PAID            VALUE 1.

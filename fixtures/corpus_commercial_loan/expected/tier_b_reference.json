@@ -1,0 +1,118 @@
+{
+  "oracle": "reference",
+  "tier": "B",
+  "cobc_available": false,
+  "source": "hand-computed commercial-loan reference values",
+  "cases": [
+    {
+      "program": "CLMAIN",
+      "case_id": "M1",
+      "arithmetic": "spread 1.00 (commercial under 500000.00); interest 100000.00 * (6.00+1.00)% * 12/12 = 7000.00; fee 100000.00 * 0.5% = 500.00; balance 100000.00 + 7000.00 + 500.00 - 50000.00 = 57500.00; open",
+      "expected": {
+        "CL-SPREAD": "1.00",
+        "CL-INTEREST": "7000.00",
+        "CL-FEE": "500.00",
+        "CL-BALANCE": "57500.00",
+        "CL-PAID-FLAG": "0"
+      }
+    },
+    {
+      "program": "CLMAIN",
+      "case_id": "M2",
+      "arithmetic": "spread 1.50 (commercial over 500000.00); interest 600000.00 * (5.00+1.50)% * 24/12 = 78000.00; fee 2500.00 (over 250000.00); balance 600000.00 + 78000.00 + 2500.00 - 700000.00 = -19500.00; paid",
+      "expected": {
+        "CL-SPREAD": "1.50",
+        "CL-INTEREST": "78000.00",
+        "CL-FEE": "2500.00",
+        "CL-BALANCE": "-19500.00",
+        "CL-PAID-FLAG": "1"
+      }
+    },
+    {
+      "program": "CLMAIN",
+      "case_id": "M3",
+      "arithmetic": "spread 2.25 (high risk); interest 20000.00 * (9.00+2.25)% * 6/12 = 1125.00; fee 20000.00 * 0.5% = 100.00; balance 20000.00 + 1125.00 + 100.00 - 21000.00 = 225.00; open",
+      "expected": {
+        "CL-SPREAD": "2.25",
+        "CL-INTEREST": "1125.00",
+        "CL-FEE": "100.00",
+        "CL-BALANCE": "225.00",
+        "CL-PAID-FLAG": "0"
+      }
+    },
+    {
+      "program": "CLRATE",
+      "case_id": "R1",
+      "arithmetic": "SBA pricing 0.75%",
+      "expected": {
+        "CL-SPREAD": "0.75"
+      }
+    },
+    {
+      "program": "CLRATE",
+      "case_id": "R2",
+      "arithmetic": "high-risk pricing 2.25%",
+      "expected": {
+        "CL-SPREAD": "2.25"
+      }
+    },
+    {
+      "program": "CLAMORT",
+      "case_id": "A1",
+      "arithmetic": "120000.00 * (4.50+1.00)% * 12/12 = 6600.00",
+      "expected": {
+        "CL-INTEREST": "6600.00"
+      }
+    },
+    {
+      "program": "CLAMORT",
+      "case_id": "A2",
+      "arithmetic": "50000.00 * (7.00+2.25)% * 6/12 = 2312.50",
+      "expected": {
+        "CL-INTEREST": "2312.50"
+      }
+    },
+    {
+      "program": "CLFEE",
+      "case_id": "F1",
+      "arithmetic": "principal over 250000.00 -> flat 2500.00",
+      "expected": {
+        "CL-FEE": "2500.00"
+      }
+    },
+    {
+      "program": "CLFEE",
+      "case_id": "F2",
+      "arithmetic": "SBA tier -> 500.00",
+      "expected": {
+        "CL-FEE": "500.00"
+      }
+    },
+    {
+      "program": "CLFEE",
+      "case_id": "F3",
+      "arithmetic": "40000.00 * 0.5% = 200.00",
+      "expected": {
+        "CL-FEE": "200.00"
+      }
+    },
+    {
+      "program": "CLPOST",
+      "case_id": "P1",
+      "arithmetic": "10000.00 + 500.00 + 100.00 - 10600.00 = 0.00 -> paid",
+      "expected": {
+        "CL-BALANCE": "0.00",
+        "CL-PAID-FLAG": "1"
+      }
+    },
+    {
+      "program": "CLPOST",
+      "case_id": "P2",
+      "arithmetic": "10000.00 + 500.00 + 100.00 - 5000.00 = 5600.00 -> open",
+      "expected": {
+        "CL-BALANCE": "5600.00",
+        "CL-PAID-FLAG": "0"
+      }
+    }
+  ]
+}

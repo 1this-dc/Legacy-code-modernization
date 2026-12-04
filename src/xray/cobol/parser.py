@@ -852,8 +852,18 @@ def parse_program(path: Path, copybook_dirs: list[Path] | None = None) -> Progra
 
     paragraphs: list[Paragraph] = []
     if procedure_index is not None:
-        body_lines = lines[procedure_index + 1 :]
-        body_numbers = numbers[procedure_index + 1 :]
+        header_end = procedure_index
+        # A USING list may wrap onto continuation lines. The body starts
+        # after the sentence period that closes the header, not after the
+        # physical PROCEDURE DIVISION line, or the wrapped names are parsed
+        # as statements.
+        if "USING" in lines[procedure_index].upper():
+            while header_end < len(lines) and not lines[header_end].rstrip().endswith("."):
+                header_end += 1
+            if header_end >= len(lines):
+                header_end = procedure_index
+        body_lines = lines[header_end + 1 :]
+        body_numbers = numbers[header_end + 1 :]
         collapsed, collapsed_numbers, sql_blocks = _collapse(
             body_lines, body_numbers, coverage, filename
         )

@@ -307,8 +307,14 @@ def generate(
     programs = _embedded_ir(snapshot)
     out = Path(out)
     written: list[Path] = []
+    case_programs = {
+        str(case.get("program", "")).upper()
+        for case in snapshot.get("equivalence", {}).get("cases", [])
+    }
     for entry in snapshot["programs"]:
-        if not entry["rules"]:
+        # A called subprogram may carry no extracted rule of its own while
+        # still owning equivalence vectors that a generated test invokes.
+        if not entry["rules"] and entry["name"] not in case_programs:
             continue
         ir = programs[entry["name"]]
         bundle = emit_service(ir, extract_rules(ir), out, gateway=gateway)

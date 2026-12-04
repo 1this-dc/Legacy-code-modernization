@@ -4,7 +4,7 @@
 
 **Scope:** parser, graph, interpreter, Java emitter, offline Maven and JUnit execution gates, packaging, snapshot signing, spec fidelity, release engineering
 
-**Result:** PASS — 251 passed, 9 host-limited skips; Maven gate 10/10; browser E2E 18 assertions, 0 failures
+**Result:** PASS — 258 passed, 9 host-limited skips; Maven gates 10/10 (CardDemo) and 26/26 (commercial loan); GnuCOBOL Tier B 26/26; browser E2E 18 assertions, 0 failures
 
 > Supersedes the interim short audit. The older short report's **133 passed / 1 failed / 1 skipped** result and its grades describe the **Before** state.
 
@@ -12,10 +12,11 @@
 
 | Gate | What ran | Result |
 |---|---|---|
-| Full Python suite | `PYTHONPATH=src python -m pytest -o addopts="" -q` with `XRAY_REQUIRE_BROWSER=1` and JDK 21 | **251 passed, 9 skipped, 0 failed** (79.00 s) |
-| Maven discovery tests | `tests/codegen/test_maven_gate.py` | **5 passed**, including PATH-less `build/tools` resolution and the explicit override |
-| Offline Maven Spring Boot gate | `scripts/e2e.py --engine maven` → `mvn -o -B -ntp test` | **BUILD SUCCESS**, Surefire **10/10**, 0 failures/errors/skips, 4.43 s |
+| Full Python suite | `PYTHONPATH=src python -m pytest -o addopts="" -q` with JDK 21 and GnuCOBOL 3.3 on PATH | **258 passed, 9 skipped, 0 failed** (158.05 s) |
+| Maven discovery tests | `tests/codegen/test_maven_gate.py` | **6 passed**, including PATH-less `build/tools` resolution, the explicit override and both corpus gates |
+| Offline Maven Spring Boot gate | `scripts/e2e.py --engine maven` → `mvn -o -B -ntp test` | **BUILD SUCCESS**, Surefire **10/10** (CardDemo) and **26/26** (commercial loan), 0 failures/errors/skips |
 | JUnit execution | `scripts/e2e.py --engine junit` → console launcher 1.10.2 | **10/10**, CBACT04C + CBTRN02C, 0 failures/errors |
+| Tier B GnuCOBOL oracle | `scripts/tier_b_oracle.py` → `cobc -x -std=default -fstatic-call` per vector | **12 cases / 26 fields**, cobc = hand reference = Python, Maven receipt re-checked |
 | Wheel | `pip wheel . --no-deps` | `cobol_xray-0.2.0-py3-none-any.whl` |
 | Installed CLI | `analyze` → `harness emit` → `generate --no-llm` → `harness verify` → `serve` | 3 programs, 3 services, 2 suites, gate green |
 | Browser E2E | 18 Playwright assertions against the served dashboard | **17 checks pass + 1 informational note**, 0 failures, no console errors |
@@ -58,7 +59,7 @@ The 9 skips are all symlink-privilege tests (`tests/security/test_sec08_paths.py
 2. **CSO is not assessed.** The gstack `/cso` launcher could not be built on this host (no Visual Studio 2022 Build Tools), and current gstack HEAD no longer ships it. Run the audit on a Linux runner against the release commit before tagging `-pilot-ready`.
 3. **The Java output is not a bootable Spring Boot application.** It compiles and tests against real dependencies, but it emits service classes and a Maven project, not `@SpringBootApplication`, controllers or runtime wiring.
 4. **The Maven repository must be seeded online once.** The gate itself never downloads, but an air-gapped host needs a pre-populated `build/tools/m2` (or `XRAY_MAVEN_REPO`).
-5. **One fixture corpus.** Three CardDemo programs plus a small loans corpus for `CALL`; GnuCOBOL (`cobc`) is absent here, so the Tier B oracle has not run. There is no estate-scale evidence.
+5. **Two fixture corpora, not an estate.** CardDemo plus the five-program commercial-loan corpus exercise `CALL`, `COMP-3` and level-88 flags, and the Tier B oracle runs wherever `cobc` is installed; DB2, file I/O and JCL stay inventory-level, so there is still no estate-scale evidence.
 6. **`GO TO`, `CALL`, file I/O and DB2 are bounded.** CICS is out of scope and reported; `EXEC SQL` is inventoried but not executed; JCL/VSAM/QSAM/GDG are inventory-level only.
 7. **Authentication and operations are incomplete.** Bearer auth is opt-in for `/api/*`; MCP has no authentication; structured audit events, retention/purge controls (SEC-03, SEC-09) and response caps/pagination (SEC-10) are still open.
 8. **Nine tests are host-limited.** Windows symlink policy denies the privilege those tests need, so they skip rather than pass.
@@ -85,7 +86,7 @@ Latest artifacts: `build/e2e-maven.log`, the Maven-mode pack in `build/snap/`, t
 |---|---|---|---|
 | P0 | Run the full workflow on a hosted Linux runner | The YAML is validated and mirrored locally, but no hosted run exists; this is the remaining release evidence. | S |
 | P0 | Assess `/cso` against the release commit | An unassessed security review blocks any pilot tag, by policy. | M |
-| P1 | Add an estate corpus or the GnuCOBOL Tier B oracle | Three CardDemo programs plus a loans fixture cannot establish estate-scale behavior. | L |
+| P1 | ~~Add an estate corpus or the GnuCOBOL Tier B oracle~~ — **done (Recommendation 7)** | Five-program commercial corpus (12 cases / 26 fields), exact-count gates in `scripts/e2e.py`, and a `cobc` parity oracle wired into CI. | — |
 | P1 | Authenticate MCP and add audit/retention controls | SEC-03 and SEC-09 are production blockers; MCP currently has no auth. | M |
 | P2 | Add signed wheel or container provenance | The wheel is reproducible but not signed and has no OCI artifact. | M |
 | P2 | Add response caps and pagination to the API | SEC-10; matters more as estates grow. | S–M |
@@ -100,4 +101,14 @@ The deterministic no-LLM path, explicit `RoundingMode` on every receiver, hand-a
 - **v0.2.0-rc.1 (this commit):** release candidate only. Maven and JUnit gates green, browser E2E 18 assertions with 0 failures, hashed lock and SBOM, signed snapshots. No pilot claim.
 - **v0.2.0-pilot-ready is blocked.** Recreate it only after (1) the full workflow runs green on a hosted Linux runner and (2) a `/cso` audit against the release commit completes with findings triaged. The earlier `-pilot-ready` tag was deleted for exactly this reason; do not recreate it early.
 - **v0.3.0 (production-candidate):** estate corpus, MCP authentication, SEC-03/SEC-09 audit and retention controls, API caps, signed artifacts.
-- **Estate proof:** a second corpus with real `GO TO`, `CALL`, file I/O and DB2 paths before any claim beyond the shipped fixtures.
+- **Estate proof (partially delivered):** the commercial-loan corpus covers `CALL` across five programs; DB2 and file I/O paths are still required before any claim beyond the shipped fixtures.
+
+## Recommendation 7 — estate proof (complete)
+
+Verified 4 Dec 2026 with GnuCOBOL 3.3-dev (user-scope Windows install) and the offline Maven toolchain.
+
+- **Second corpus.** `fixtures/corpus_commercial_loan/` ships five interacting programs (`CLMAIN` orchestrator, `CLRATE`, `CLAMORT`, `CLFEE`, `CLPOST`), two shared copybooks, `EVALUATE TRUE`, `PERFORM ... THRU`, four `CALL ... USING` sites, `COMP-3` decimals and level-88 flags, with 12 cases and 26 hand-computed field vectors.
+- **Exact-count gates.** `scripts/e2e.py --engine maven` runs both estates from clean snapshots: CardDemo must pass 10/10 and the commercial corpus 26/26 with per-program vector counts. The commercial snapshot is reproducible at `92ce37ef310c39b19073028931297dd50a0f694baf09ad50bca37113b7859228`.
+- **Tier B oracle.** `scripts/tier_b_oracle.py` generates a fixed-format driver per vector, compiles it with the corpus via `cobc`, runs it and requires the displayed value to equal both the hand reference and the Python interpreter; it then re-checks the Maven receipt. Result: `cases=12 fields=26 python=ok java=ok`.
+- **Defect the compiler found.** The copybooks originally nested `USING` parameters at level 05, which GnuCOBOL rejects (`not level 01 or 77`); every parameter is now a standard level-01 item. The parser also stopped leaking wrapped `USING` headers into procedure bodies, and the pipeline now emits services for called programs that only have vectors.
+- **CI.** The Ubuntu job installs `gnucobol` and runs Tier B after the Maven gate, while the pytest hook skips cleanly where `cobc` is absent. The hosted run remains the first Linux execution: locally the oracle ran on GnuCOBOL 3.3-dev for Windows.

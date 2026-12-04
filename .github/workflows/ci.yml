@@ -46,6 +46,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --require-hashes -r requirements.lock
 
+      - name: Install GnuCOBOL Tier-B oracle
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnucobol
+          cobc --version
+
       - name: Verify lock and SBOM integrity
         run: |
           python - <<'PY'
@@ -116,6 +122,14 @@ jobs:
         env:
           PYTHONPATH: src
         run: python scripts/e2e.py --engine maven | tee build/e2e-maven.log
+
+      - name: Tier-B GnuCOBOL oracle
+        env:
+          PYTHONPATH: src
+        run: >-
+          python scripts/tier_b_oracle.py
+          --corpus fixtures/corpus_commercial_loan
+          --snapshot build/snap-commercial
 
       - name: Build wheel
         run: python -m pip wheel . --no-deps --wheel-dir dist

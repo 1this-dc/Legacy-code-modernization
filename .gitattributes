@@ -1,3 +1,6 @@
 # The audit validator hashes these fixtures byte-for-byte. Git must not
 # normalise their line endings or the recorded SHA-256 citations stop matching.
 evals/snippets/*.cbl -text
+
+# The commercial-loan manifest cites byte-exact SHA-256 values.
+fixtures/corpus_commercial_loan/** -text

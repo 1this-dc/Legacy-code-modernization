@@ -69,3 +69,24 @@ def test_syntax_error_names_the_line(tmp_path):
     with pytest.raises(CobolSyntaxError) as exc:
         parse_program(p, [])
     assert exc.value.line >= 5
+
+
+def test_wrapped_procedure_division_using_clause_is_not_body(tmp_path):
+    p = tmp_path / "wrapped.cbl"
+    p.write_text(
+        "       IDENTIFICATION DIVISION.\n"
+        "       PROGRAM-ID. WRAPPED.\n"
+        "       DATA DIVISION.\n"
+        "       LINKAGE SECTION.\n"
+        "       01  WS-A PIC 9(4).\n"
+        "       01  WS-B PIC 9(4).\n"
+        "       01  WS-C PIC 9(4).\n"
+        "       PROCEDURE DIVISION USING WS-A WS-B\n"
+        "           WS-C.\n"
+        "       MAIN-PARA.\n"
+        "           MOVE WS-A TO WS-B\n"
+        "           EXIT PROGRAM.\n"
+    )
+    prog = parse_program(p, [])
+    assert prog.coverage.unsupported == [], prog.coverage.unsupported
+    assert [para.name for para in prog.paragraphs] == ["MAIN-PARA"]
