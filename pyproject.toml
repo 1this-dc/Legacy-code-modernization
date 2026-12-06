@@ -1,10 +1,10 @@
 [project]
 name = "cobol-xray"
-version = "0.2.0"
+version = "0.2.0rc2"
 description = "Legacy COBOL X-Ray, equivalence harness and deterministic Java emitter"
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Robert Hoffmann" }]
 requires-python = ">=3.11"
 classifiers = [

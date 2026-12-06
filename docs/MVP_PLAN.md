@@ -22,7 +22,7 @@ Locked in the design conversation; do not reopen without the owner.
 | S2 | **Source scope = IBM Enterprise COBOL V6, z/OS, batch only.** JCL/PROC, VSAM/QSAM/GDG, DB2 via `EXEC SQL` + DCLGEN. **CICS is out of scope.** | Every CICS/SQL/IMS construct must land in the unsupported report, never be silently skipped. |
 | S3 | **Deployment = sealed on-prem appliance.** No egress, no telemetry, no CDN, offline license. | Any `http://` or `https://` reference in shipped assets is a defect. There is a test for it (Task 13). |
 | S4 | **Three-way oracle.** Mainframe is authority; our IR interpreter is the high-volume oracle and coverage engine; Java must match both. | The interpreter (Task 6) is release-critical, not a nice-to-have. Its disagreement rate against golden fixtures is a published number. |
-| S5 | **Deterministic core, model optional.** The LLM may propose names, javadoc and structure. It may never emit arithmetic or control flow. | `--no-llm` and `--llm` must produce byte-identical Java. Tested in Task 12. |
+| S5 | **Deterministic core, model optional.** The LLM may propose names, javadoc and structure. It may never emit arithmetic or control flow. | Enabling the optional local gateway must leave the emitted Java byte-identical. Tested in Task 12. |
 | S6 | **Stack supersedes the earlier JVM-core proposal.** Analysis, IR, harness and API are Python; the JVM is used only to compile and test emitted Java. | Use implicit interfaces (Task 3) rather than a Java service mesh. |
 | S7 | **Every parity claim ships an evidence pack.** No evidence pack, no claim. | `evidence.json` is a build artifact with a stable hash (Task 10). |
 
@@ -1196,7 +1196,7 @@ git add src/xray/llm tests/llm
 git commit -m "feat: optional local LLM gateway with arithmetic-proposal guardrail"
 ```
 
-**Acceptance:** an arithmetic proposal raises; `--llm` and `--no-llm` Java output is byte-identical; no proposal can reach `src/main/java`; gateway failure does not fail a conversion run.
+**Acceptance:** an arithmetic proposal raises; enabling the local gateway leaves the Java output byte-identical; no proposal can reach `src/main/java`; gateway failure does not fail a conversion run.
 
 ---
 
@@ -1290,7 +1290,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_pipeline_runs_end_to_end(tmp_path):
     subprocess.run([sys.executable, "-m", "xray", "analyze", "fixtures/carddemo",
-                    "--out", str(tmp_path / "snap"), "--no-llm"], check=True)
+                    "--out", str(tmp_path / "snap")], check=True)
     snap = json.loads((tmp_path / "snap" / "snapshot.json").read_text())
     assert snap["graph"]["nodes"] and snap["rules"] and snap["coverage"]["unsupported"] == []
     assert (tmp_path / "snap" / "SHA256").exists()
@@ -1303,7 +1303,7 @@ def test_pipeline_runs_end_to_end(tmp_path):
 def test_evidence_is_reproducible(tmp_path):
     for name in ("a", "b"):
         subprocess.run([sys.executable, "-m", "xray", "analyze", "fixtures/carddemo",
-                        "--out", str(tmp_path / name), "--no-llm"], check=True)
+                        "--out", str(tmp_path / name)], check=True)
     assert (tmp_path / "a" / "SHA256").read_text() == (tmp_path / "b" / "SHA256").read_text()
 ```
 

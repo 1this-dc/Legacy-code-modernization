@@ -5,13 +5,26 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from importlib.metadata import PackageNotFoundError, version as _dist_version
 from pathlib import Path
 
 from xray import pipeline
 
 
+def _package_version() -> str:
+    try:
+        return _dist_version("cobol-xray")
+    except PackageNotFoundError:
+        return "0.0.0+unknown"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="xray", description="COBOL X-Ray pipeline")
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {_package_version()}",
+    )
     sub = parser.add_subparsers(dest="command")
 
     analyze = sub.add_parser("analyze", help="parse fixtures into a snapshot")

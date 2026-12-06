@@ -9,10 +9,11 @@ The pipeline is deterministic: no model calls are required, every generated
 artifact is hashed, and the snapshot alone is enough to regenerate and re-test
 the Java output after the original COBOL tree is gone.
 
-**Release status: `v0.2.0-rc.1` (release candidate).**
+**Release status: `0.2.0rc2` (release candidate).**
 This is **not** a pilot release. `v0.2.0-pilot-ready` is deliberately not
 tagged: it stays blocked until the full CI workflow has run green on Linux and
 a gstack `/cso` security audit has been assessed against the release commit.
+Report vulnerabilities through [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -68,6 +69,7 @@ error, zero executed tests, or a parity program with no suite.
 | `xray harness verify --snapshot <dir> --java <dir> --tests <dir> --engine {auto,maven,junit}` | Compile and execute both suites, then refresh `java.compile` and `java.junit` in the evidence pack. |
 | `xray serve --snapshot <dir> [--java <dir>] [--port 8000] [--token <token>]` | Serve the dashboard and JSON API on loopback. |
 | `xray export --snapshot <dir> --out <archive>.zip` | Write a portable snapshot archive. |
+| `xray --version` | Print the installed package version. |
 
 `--signing-key` is accepted by `analyze`, `generate`, `harness verify` and
 `serve`; `XRAY_SIGNING_KEY` sets it for every command. `serve` also accepts
@@ -255,8 +257,8 @@ gate loudly instead of being downloaded mid-run.
   runtime wiring.
 - **The corpus is small.** The shipped fixture is three CardDemo programs; a
   second in-repo loans corpus exercises `CALL`. Neither is estate-scale
-  evidence, and GnuCOBOL (`cobc`) is not installed here, so the Tier B oracle
-  has not run on this host.
+  evidence. The Tier B oracle has run locally on GnuCOBOL 3.3-dev for Windows
+  and is wired into CI, but has not yet executed on a hosted Linux runner.
 - **Authentication is opt-in and API-only.** Bearer auth covers `/api/*`; the
   MCP server has no authentication; there are no structured audit events,
   retention or purge controls yet.
@@ -284,15 +286,19 @@ xray serve --snapshot build/snap --java build/java --port 8017 &
 XRAY_BROWSER=chromium XRAY_BASE_URL=http://127.0.0.1:8017 python scripts/e2e_browser.py
 ```
 
-Last recorded local run: **251 passed, 9 skipped** on the Python suite,
-**10/10** vectors in both Maven and JUnit engines, and **18 browser assertions**
-(17 checks plus one informational note, 0 failures).
+Last recorded local run: **263 passed, 9 skipped** on the Python suite (JDK 21
++ GnuCOBOL 3.3-dev), **10/10** CardDemo and **26/26** commercial-loan vectors in
+both Maven and JUnit engines, and **18 browser assertions** (17 checks plus one
+informational note, 0 failures).
 
 ---
 
 ## License
 
-Apache License, Version 2.0 — see [LICENSE](LICENSE). Copyright 2026 Robert Hoffmann.
+Apache License, Version 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Copyright 2026 Robert Hoffmann.
 
 Third-party components keep their own copyright notices and licenses; `sbom.json`
 lists the resolved components and their hashes.
+
+Vulnerability disclosure: see [SECURITY.md](SECURITY.md).

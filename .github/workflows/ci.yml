@@ -20,9 +20,13 @@ env:
 
 jobs:
   verify:
-    name: Full verification
+    name: Full verification (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
 
     steps:
       - name: Check out
@@ -31,7 +35,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: requirements.lock
 
@@ -45,6 +49,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install --require-hashes -r requirements.lock
+          python -m pip install build==1.6.1
 
       - name: Install GnuCOBOL Tier-B oracle
         run: |
@@ -131,18 +136,30 @@ jobs:
           --corpus fixtures/corpus_commercial_loan
           --snapshot build/snap-commercial
 
-      - name: Build wheel
-        run: python -m pip wheel . --no-deps --wheel-dir dist
+      - name: Build wheel and sdist
+        run: |
+          rm -rf dist
+          python -m build --outdir dist
+          ls -l dist
 
-      - name: Install wheel into an isolated venv
+      - name: Install wheel and sdist into isolated venvs
         run: |
           python -m venv build/ci-venv
           build/ci-venv/bin/python -m pip install --upgrade pip
           build/ci-venv/bin/python -m pip install --require-hashes -r requirements.lock
           build/ci-venv/bin/python -m pip install --no-deps dist/*.whl
 
+          python -m venv build/ci-venv-sdist
+          build/ci-venv-sdist/bin/python -m pip install --upgrade pip
+          build/ci-venv-sdist/bin/python -m pip install --require-hashes -r requirements.lock
+          build/ci-venv-sdist/bin/python -m pip install --no-deps dist/*.tar.gz
+
       - name: Installed-wheel CLI and serve smoke
         run: |
+          WHEEL_VERSION="$(build/ci-venv/bin/python -c 'from importlib.metadata import version; print(version("cobol-xray"))')"
+          test "$(build/ci-venv/bin/xray --version)" = "xray ${WHEEL_VERSION}"
+          test "$(build/ci-venv-sdist/bin/xray --version)" = "xray ${WHEEL_VERSION}"
+
           rm -rf build/ci-snap build/ci-java build/ci-harness
           build/ci-venv/bin/xray analyze fixtures/carddemo --out build/ci-snap
           build/ci-venv/bin/xray generate --snapshot build/ci-snap --out build/ci-java
@@ -221,7 +238,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
           path: |
-            dist/*.whl
+            dist/*
             requirements.lock
             sbom.json
             build/snap/junit.json
