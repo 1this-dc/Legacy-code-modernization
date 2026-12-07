@@ -98,8 +98,8 @@ The deterministic no-LLM path, explicit `RoundingMode` on every receiver, hand-a
 
 ### Suggested release gates
 
-- **v0.2.0-rc.1 (this commit):** release candidate only. Maven and JUnit gates green, browser E2E 18 assertions with 0 failures, hashed lock and SBOM, signed snapshots. No pilot claim.
-- **0.2.0rc2 (5 Dec 2026):** the rc.1 candidate plus NOTICE packaging, a PEP 440 pre-release version, `xray --version`, 263 passing tests and a rebuilt wheel and sdist. Still no hosted CI or CSO evidence.
+- **v0.2.0-rc.1 (tag at `2230b53`):** release candidate only. Maven and JUnit gates green, browser E2E 18 assertions with 0 failures, hashed lock and SBOM, signed snapshots. No pilot claim.
+- **v0.2.0-rc.2 / `0.2.0rc2` (5 Dec 2026):** the rc.1 candidate plus NOTICE packaging, a PEP 440 pre-release version, `xray --version`, 263 passing tests and a rebuilt wheel and sdist. Still no hosted CI or CSO evidence.
 - **v0.2.0-pilot-ready is blocked.** Recreate it only after (1) the full workflow runs green on a hosted Linux runner and (2) a `/cso` audit against the release commit completes with findings triaged. The earlier `-pilot-ready` tag was deleted for exactly this reason; do not recreate it early.
 - **v0.3.0 (production-candidate):** estate corpus, MCP authentication, SEC-03/SEC-09 audit and retention controls, API caps, signed artifacts.
 - **Estate proof (partially delivered):** the commercial-loan corpus covers `CALL` across five programs; DB2 and file I/O paths are still required before any claim beyond the shipped fixtures.
@@ -120,9 +120,9 @@ Re-checked against `HEAD` after the 5 Dec ship-readiness polish. Packaging, vers
 
 | # | Blocker | Evidence | Action |
 |---|---|---|---|
-| ✅ | **License — resolved 5 Dec 2026** | `LICENSE` (Apache-2.0, 11,358 bytes) and `NOTICE` are in the tree; `pyproject.toml` sets `license = "Apache-2.0"` and `license-files = ["LICENSE", "NOTICE"]`. The wheel ships `dist-info/licenses/LICENSE` and `dist-info/licenses/NOTICE`, the sdist carries both at its root, and the metadata reports `License-Expression: Apache-2.0`, `Author: Robert Hoffmann` and `Version: 0.2.0rc2`. | None. Keep `license-files` in sync if the license ever changes. |
-| ✅ | **Version — resolved 5 Dec 2026** | `pyproject.toml`, `pipeline.VERSION`, `snapshot.VERSION` and the SBOM root all say `0.2.0rc2`; a guard test keeps them equal. The built wheel reports `Version: 0.2.0rc2`, so `0.2.0` stays unburned. The annotated `v0.2.0-rc.1` tag still marks the earlier candidate at `2230b53`. | Tag `v0.2.0-rc.2` at the release commit if a tag is wanted; `0.2.0` is reserved for the final publication. |
 | 1 | **The workflow has still never run** | `git remote -v` is empty; every number in this scorecard is a local Windows run. Tier B has only ever executed on GnuCOBOL 3.3-dev for Windows. | Add a remote, push, and see both jobs (`verify` across Python 3.11–3.13, and `CSO static security audit`) green before tagging. This is also the first true Linux execution of the corpus and the `cobc` oracle. |
+| ✅ | **License — resolved 5 Dec 2026** | `LICENSE` (Apache-2.0, 11,358 bytes) and `NOTICE` are in the tree; `pyproject.toml` sets `license = "Apache-2.0"` and `license-files = ["LICENSE", "NOTICE"]`. The wheel ships `dist-info/licenses/LICENSE` and `dist-info/licenses/NOTICE`, the sdist carries both at its root, and the metadata reports `License-Expression: Apache-2.0`, `Author: Robert Hoffmann` and `Version: 0.2.0rc2`. | None. Keep `license-files` in sync if the license ever changes. |
+| ✅ | **Version — resolved 5 Dec 2026** | `pyproject.toml`, `pipeline.VERSION`, `snapshot.VERSION` and the SBOM root all say `0.2.0rc2`; a guard test keeps them equal. The built wheel reports `Version: 0.2.0rc2`, so `0.2.0` stays unburned. The annotated `v0.2.0-rc.1` tag still marks the earlier candidate at `2230b53`. | Tag `v0.2.0-rc.2` at the release commit; `0.2.0` is reserved for the final publication. |
 | ✅ | **Distribution — rebuilt 5 Dec 2026** | `dist/` now holds `cobol_xray-0.2.0rc2-py3-none-any.whl` and `cobol_xray-0.2.0rc2.tar.gz`, both built from `HEAD` with `python -m build`. Each installs into a clean venv with the pinned runtime dependencies and reports `xray 0.2.0rc2`. | Attach both to the release; rebuild whenever `HEAD` moves. |
 
 ### Recommended before shipping

@@ -9,7 +9,7 @@ The pipeline is deterministic: no model calls are required, every generated
 artifact is hashed, and the snapshot alone is enough to regenerate and re-test
 the Java output after the original COBOL tree is gone.
 
-**Release status: `0.2.0rc2` (release candidate).**
+**Release status: `0.2.0rc2` (tag `v0.2.0-rc.2`), release candidate.**
 This is **not** a pilot release. `v0.2.0-pilot-ready` is deliberately not
 tagged: it stays blocked until the full CI workflow has run green on Linux and
 a gstack `/cso` security audit has been assessed against the release commit.
@@ -286,10 +286,10 @@ xray serve --snapshot build/snap --java build/java --port 8017 &
 XRAY_BROWSER=chromium XRAY_BASE_URL=http://127.0.0.1:8017 python scripts/e2e_browser.py
 ```
 
-Last recorded local run: **263 passed, 9 skipped** on the Python suite (JDK 21
-+ GnuCOBOL 3.3-dev), **10/10** CardDemo and **26/26** commercial-loan vectors in
-both Maven and JUnit engines, and **18 browser assertions** (17 checks plus one
-informational note, 0 failures).
+Last recorded local run: **263 passed, 9 skipped** on the Python suite
+(JDK 21 + GnuCOBOL 3.3-dev), **10/10** CardDemo and **26/26** commercial-loan
+vectors in both Maven and JUnit engines, and **18 browser assertions** (17 checks
+plus one informational note, 0 failures).
 
 ---
 

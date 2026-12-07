@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import tomllib
 from pathlib import Path
 
@@ -34,6 +35,8 @@ def test_package_version_falls_back_when_metadata_is_missing(monkeypatch):
 def test_declared_version_matches_runtime_constants():
     declared = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     version = declared["project"]["version"]
+    sbom = json.loads((ROOT / "sbom.json").read_text(encoding="utf-8"))
 
     assert pipeline.VERSION == version
     assert snapshot.VERSION == version
+    assert sbom["metadata"]["component"]["version"] == version
