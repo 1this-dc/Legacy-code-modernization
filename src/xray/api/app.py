@@ -12,12 +12,13 @@ import hmac
 from pathlib import Path
 from urllib.parse import unquote
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
+from xray.audit import AuditLog, token_fingerprint
 from xray.harness.junit_gate import junit_telemetry
 from xray.paths import PathEscape, resolve_within, safe_component
 from xray.portable import materialize_snapshot
@@ -58,11 +59,14 @@ def create_app(
     java_dir: Path | None = None,
     token: str | None = None,
     signing_key: str | Path | SigningKey | None = None,
+    audit_log: str | Path | None = None,
 ) -> FastAPI:
     snapshot_dir, cleanup = materialize_snapshot(snapshot_dir)
     if signing_key is None:
         signing_key = load_signing_key_from_env()
     key = load_signing_key(signing_key)
+    audit = AuditLog(audit_log)
+    key_fingerprint = token_fingerprint(token)
     snapshot = load_snapshot_document(snapshot_dir, signing_key=key)
 
     java_root = Path(java_dir).resolve() if java_dir else (snapshot_dir.parent / "java")
@@ -89,11 +93,13 @@ def create_app(
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         """The appliance serves bank source code; lock the document down."""
+        denied = False
         if _unsafe_program_probe(request.scope):
             response = JSONResponse(
                 {"detail": "invalid program name"}, status_code=403
             )
         elif needs_auth(request.url.path) and not authorised(request):
+            denied = True
             response = JSONResponse(
                 {"detail": "authentication required"},
                 status_code=401,
@@ -115,6 +121,26 @@ def create_app(
         )
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
+            # The trail records which surface was touched and the outcome, never
+            # the source, the evidence text or the credential itself. Liveness
+            # probes are excluded: they are not a security-relevant read and
+            # would otherwise dominate the file.
+            audit_path = request.url.path.rstrip("/")
+            if audit.enabled and audit_path not in public_api:
+                audit.emit(
+                    "api.request",
+                    method=request.method,
+                    route=request.url.path,
+                    status=response.status_code,
+                    outcome=(
+                        "denied"
+                        if denied
+                        else "error"
+                        if response.status_code >= 400
+                        else "ok"
+                    ),
+                    token_id=key_fingerprint,
+                )
         return response
 
     app.mount("/static", StaticFiles(directory=_HERE / "static"), name="static")
@@ -131,6 +157,30 @@ def create_app(
         """Use the signed evidence pack, never the mutable junit.json sidecar."""
         telemetry = load_evidence().get("java", {}).get("junit")
         return telemetry if isinstance(telemetry, dict) else junit_telemetry(None)
+
+    def paginate(
+        rows: list[dict],
+        response: Response,
+        path: str,
+        limit: int,
+        offset: int,
+    ) -> list[dict]:
+        """Window a list response and advertise the page in headers.
+
+        The body stays a bare JSON array, so the dashboard is unchanged; the
+        total, the window and the next link travel in headers. The cap keeps an
+        estate-sized snapshot from producing an unbounded response, and a
+        truncated page says so instead of looking complete.
+        """
+        total = len(rows)
+        response.headers["X-Total-Count"] = str(total)
+        response.headers["X-Offset"] = str(offset)
+        response.headers["X-Limit"] = str(limit)
+        if offset + limit < total:
+            response.headers["Link"] = (
+                f'<{path}?limit={limit}&offset={offset + limit}>; rel="next"'
+            )
+        return rows[offset : offset + limit]
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request) -> HTMLResponse:
@@ -200,20 +250,33 @@ def create_app(
         )
 
     @app.get("/api/dead")
-    def dead() -> list[dict]:
-        return snapshot["graph"]["dead"]
+    def dead(
+        response: Response,
+        limit: int = Query(500, ge=1, le=1000),
+        offset: int = Query(0, ge=0),
+    ) -> list[dict]:
+        return paginate(snapshot["graph"]["dead"], response, "/api/dead", limit, offset)
 
     @app.get("/api/rules")
-    def rules() -> list[dict]:
+    def rules(
+        response: Response,
+        limit: int = Query(500, ge=1, le=1000),
+        offset: int = Query(0, ge=0),
+    ) -> list[dict]:
         rows = []
         for program in snapshot["programs"]:
             for rule in program["rules"]:
                 rows.append({"program": program["name"], "file": program["file"], **rule})
-        return sorted(rows, key=lambda row: (row["program"], row["citation"], row["id"]))
+        rows.sort(key=lambda row: (row["program"], row["citation"], row["id"]))
+        return paginate(rows, response, "/api/rules", limit, offset)
 
     @app.get("/api/programs")
-    def programs() -> list[dict]:
-        return [
+    def programs(
+        response: Response,
+        limit: int = Query(500, ge=1, le=1000),
+        offset: int = Query(0, ge=0),
+    ) -> list[dict]:
+        rows = [
             {
                 "name": p["name"],
                 "file": p["file"],
@@ -223,6 +286,7 @@ def create_app(
             }
             for p in snapshot["programs"]
         ]
+        return paginate(rows, response, "/api/programs", limit, offset)
 
     @app.get("/api/programs/{name}")
     def program(name: str) -> dict:

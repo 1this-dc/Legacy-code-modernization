@@ -69,11 +69,24 @@ error, zero executed tests, or a parity program with no suite.
 | `xray harness verify --snapshot <dir> --java <dir> --tests <dir> --engine {auto,maven,junit}` | Compile and execute both suites, then refresh `java.compile` and `java.junit` in the evidence pack. |
 | `xray serve --snapshot <dir> [--java <dir>] [--port 8000] [--token <token>]` | Serve the dashboard and JSON API on loopback. |
 | `xray export --snapshot <dir> --out <archive>.zip` | Write a portable snapshot archive. |
+| `xray audit prune --log <file> --keep-days <days>` | Apply retention to the JSONL audit trail (`--dry-run` reports without rewriting). |
 | `xray --version` | Print the installed package version. |
 
 `--signing-key` is accepted by `analyze`, `generate`, `harness verify` and
 `serve`; `XRAY_SIGNING_KEY` sets it for every command. `serve` also accepts
-`--token` / `XRAY_API_TOKEN` to require a bearer token on `/api/*`.
+`--token` / `XRAY_API_TOKEN` to require a bearer token on `/api/*`, and
+`--audit-log` / `XRAY_AUDIT_LOG` to append one JSON line per API request.
+
+The dashboard API pages its list endpoints at 500 rows by default
+(`limit` up to 1000, `offset`), reports the full count in `X-Total-Count` and
+links the next page in `Link` when rows remain, so an estate-sized snapshot
+cannot produce an unbounded response.
+
+`xray-mcp --transport streamable-http` is loopback-only and **requires** a
+bearer token (`--token` / `XRAY_MCP_TOKEN`); without one it refuses to start.
+The default stdio transport needs no token, because the client already spawns
+the process with the operator's own privileges. See
+[docs/MCP_SERVER.md](docs/MCP_SERVER.md).
 
 ### Full end-to-end check
 
@@ -259,9 +272,11 @@ gate loudly instead of being downloaded mid-run.
   second in-repo loans corpus exercises `CALL`. Neither is estate-scale
   evidence. The Tier B oracle has run locally on GnuCOBOL 3.3-dev for Windows
   and is wired into CI, but has not yet executed on a hosted Linux runner.
-- **Authentication is opt-in and API-only.** Bearer auth covers `/api/*`; the
-  MCP server has no authentication; there are no structured audit events,
-  retention or purge controls yet.
+- **Authentication is opt-in for the dashboard, mandatory for MCP HTTP.**
+  Bearer auth covers `/api/*` when `--token` is set; the MCP HTTP transport
+  refuses to start without `--token`. List endpoints are capped at 500 rows per
+  page (`limit` up to 1000, `offset`). An audit trail exists (`--audit-log`),
+  but retention is an explicit `xray audit prune` rather than a scheduled job.
 - **Host-limited test skips.** Nine tests need symlink privileges that the
   current Windows policy denies; they are skipped, not passed. The browser
   suites require Playwright Chromium.
@@ -286,10 +301,10 @@ xray serve --snapshot build/snap --java build/java --port 8017 &
 XRAY_BROWSER=chromium XRAY_BASE_URL=http://127.0.0.1:8017 python scripts/e2e_browser.py
 ```
 
-Last recorded local run: **263 passed, 9 skipped** on the Python suite
-(JDK 21 + GnuCOBOL 3.3-dev), **10/10** CardDemo and **26/26** commercial-loan
-vectors in both Maven and JUnit engines, and **18 browser assertions** (17 checks
-plus one informational note, 0 failures).
+Last recorded local run (8 Dec 2026): **319 passed, 9 skipped** on the Python
+suite (JDK 21 + GnuCOBOL 3.3-dev), **10/10** CardDemo and **26/26**
+commercial-loan vectors in both Maven and JUnit engines, and **18 browser
+assertions** (17 checks plus one informational note, 0 failures).
 
 ---
 

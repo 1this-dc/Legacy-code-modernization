@@ -13,14 +13,68 @@ python -m pip install -e ".[mcp]"
 # stdio (default) — what desktop clients spawn
 PYTHONPATH=src python -m xray.mcp --root /path/to/estate
 
-# streamable HTTP on loopback only
+# streamable HTTP on loopback only, with a mandatory bearer token
+export XRAY_MCP_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
 PYTHONPATH=src python -m xray.mcp --transport streamable-http --host 127.0.0.1 --port 8765
+
+# either transport can leave an audit trail
+PYTHONPATH=src python -m xray.mcp --root /path/to/estate --audit-log build/audit.jsonl
 ```
 
 `--root` is the only readable and writable tree. Absolute paths, `..`
 traversal and symlinks that resolve outside it are refused with `PATH_ESCAPE`.
 A non-loopback `--host` is refused with exit code 2: the appliance is air-gapped
 by contract.
+
+## Authentication
+
+stdio is authenticated by the process boundary: the client spawns `xray-mcp`
+with the operator's own privileges, so there is no token to manage.
+
+`streamable-http` is different. Any local process can reach a loopback port, a
+browser page can be tricked into a same-host request, and two of the four tools
+write into `--root`. The transport is therefore closed by default:
+
+- `--token` (or `XRAY_MCP_TOKEN`) is mandatory. Starting `streamable-http`
+  without it exits 2 with a message naming both.
+- Every path on the listener requires `Authorization: Bearer <token>`. A
+  missing, malformed, duplicated or wrong credential gets `401` with
+  `WWW-Authenticate: Bearer realm="xray-mcp"` and `Cache-Control: no-store`.
+- The credential is compared in constant time and is never logged.
+- The FastMCP default stays in force: DNS-rebinding protection accepts only
+  loopback `Host` and `Origin` values.
+
+```bash
+export XRAY_MCP_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+curl -sS http://127.0.0.1:8765/mcp \
+  -H "Authorization: Bearer $XRAY_MCP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
+```
+
+## Audit trail
+
+`--audit-log` (or `XRAY_AUDIT_LOG`) appends one JSON line per tool call:
+
+```json
+{"event": "mcp.tool", "outcome": "ok", "tool": "analyze_cobol_module", "ts": "2026-12-08T18:00:00.000000Z", "v": 1}
+```
+
+A refusal records the stable error code (`"outcome": "refused", "code":
+"MODULE_NOT_FOUND"`) instead of the prose message, so a trail can be counted
+without parsing sentences. The bearer token, the COBOL source and the evidence
+are never written; a request that carries a credential field is rejected by the
+writer rather than redacted. Retention is explicit:
+
+```bash
+xray audit prune --log build/audit.jsonl --keep-days 90 --dry-run
+xray audit prune --log build/audit.jsonl --keep-days 90
+```
+
+Both rewrites are atomic. Unparsable lines are preserved and counted, never
+destroyed. An unwritable trail fails the request: a log that silently stops
+recording is worse than an error an operator can see.
 
 ## Client configuration
 
@@ -31,6 +85,20 @@ by contract.
       "command": "python",
       "args": ["-m", "xray.mcp", "--root", "/srv/cobol-estate"],
       "env": { "PYTHONPATH": "/opt/cobol-xray/src" }
+    }
+  }
+}
+```
+
+An HTTP client sends the same token as a header:
+
+```json
+{
+  "mcpServers": {
+    "cobol-xray-http": {
+      "type": "http",
+      "url": "http://127.0.0.1:8765/mcp",
+      "headers": { "Authorization": "Bearer ${XRAY_MCP_TOKEN}" }
     }
   }
 }
@@ -106,4 +174,8 @@ python -m pytest tests/mcp -q
 
 The suite drives the server through an in-memory MCP session and through a
 spawned stdio process, covering schema discovery, annotations, all four tools
-and malformed mainframe input.
+and malformed mainframe input. `tests/mcp/test_http_auth.py` covers the HTTP
+guard: missing, wrong, malformed and duplicated credentials are rejected with
+401, the exact token passes through, and `streamable-http` refuses to start
+without one. `tests/mcp/test_tool_audit.py` covers the trail: a successful call
+writes `outcome: ok`, and a refusal writes the stable error code.

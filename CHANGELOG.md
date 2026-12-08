@@ -1,0 +1,148 @@
+# Changelog
+
+All notable changes to COBOL X-Ray are recorded here. The format follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/); versions use
+[PEP 440](https://peps.python.org/pep-0440/) pre-release spellings
+(`0.2.0rc2`) and tags use the hyphenated form (`v0.2.0-rc.2`).
+
+The project is a **release candidate**. `0.2.0` is reserved for the final
+publication, and `v0.2.0-pilot-ready` is deliberately not tagged: pilot status
+requires a hosted Linux CI run and an assessed `/cso` security audit. Version
+headings carry no compare links because the repository has no remote yet.
+
+## [0.2.0rc2] - 2026-12-08
+
+The candidate supersedes `v0.2.0-rc.1`. Re-verified on 8 Dec 2026 with JDK 21
+and GnuCOBOL 3.3-dev on Windows: **319 passed, 9 skipped, 0 failed**; offline
+Maven and JUnit runs at **10/10** (CardDemo) and **26/26** (commercial loan);
+Tier B **12 cases / 26 fields**; browser E2E **18 assertions, 0 failures**. The
+nine skips are symlink-privilege tests that Windows policy denies. The first
+candidate pass on 5 Dec measured 263 passed and 9 skipped; the difference is new
+tests for the MCP guard, the audit trail and the API caps below.
+
+### Added
+
+- Bearer authentication for the MCP `streamable-http` transport. Its tools write
+  into the workspace root, so the listener refuses to start without `--token` /
+  `XRAY_MCP_TOKEN`, rejects every request that does not carry it, and refuses any
+  non-lifespan, non-HTTP scope. The stdio transport is unchanged because the
+  client already spawns the process with the operator's privileges.
+- An append-only JSONL audit trail (`--audit-log` / `XRAY_AUDIT_LOG`) with one
+  line per API request and MCP tool call: UTC timestamp, route or tool, status,
+  outcome and a 12-character SHA-256 token fingerprint. The token, the COBOL
+  source and the evidence text are never recorded.
+- `xray audit prune --log <file> --keep-days <n>`: an explicit, atomic retention
+  step that reports kept, removed and unparsable counts and preserves lines it
+  cannot parse. `--dry-run` reports without rewriting.
+- `limit` / `offset` pagination and a 1000-row ceiling on `/api/rules`,
+  `/api/programs` and `/api/dead`, with `X-Total-Count`, `X-Offset`, `X-Limit`
+  and `Link: rel="next"` when rows remain. The JSON bodies keep their shape, so
+  the dashboard is unchanged.
+- `CHANGELOG.md` and `CONTRIBUTING.md`.
+- Apache-2.0 `LICENSE` and a `NOTICE` for the copyright holder. The previous
+  candidate shipped no license at all, which reserved all rights by default and
+  made the wheel unusable outside the build machine.
+- `SECURITY.md`: the disclosure route, supported versions, the loopback-only
+  network boundary, the audit trail and the data-handling rules.
+- `xray --version`, reporting the installed distribution version with a
+  `0.0.0+unknown` fallback for a bare source checkout.
+- A five-program commercial-loan corpus (`fixtures/corpus_commercial_loan/`):
+  `CLMAIN`, `CLRATE`, `CLAMORT`, `CLFEE` and `CLPOST`, with four
+  `CALL ... USING` sites, `COMP-3` amounts, `EVALUATE TRUE`,
+  `PERFORM ... THRU`, level-88 flags, 12 cases and 26 hand-computed field
+  vectors.
+- `scripts/tier_b_oracle.py`, which compiles a driver per vector with `cobc` and
+  requires the compiler, the Python interpreter and the emitted Spring Boot code
+  to agree field by field.
+- Tests for the corpus, the oracle, the MCP channel and the audit trail
+  (`tests/fixtures/test_commercial_loan_corpus.py`,
+  `tests/fixtures/test_tier_b_oracle.py`, `tests/mcp/test_http_auth.py`,
+  `tests/mcp/test_tool_audit.py`,
+  `tests/security/test_audit.py`,
+  `tests/security/test_audit_wiring.py`, additions to
+  `tests/codegen/test_maven_gate.py`).
+- A pinned CSO static-audit job (`security-audit`) that builds gstack
+  v1.99.5.0, runs `/cso` headlessly through a pinned Claude Code, and fails
+  closed on a missing audit credential, a missing report or a supported
+  High/Critical finding.
+
+### Changed
+
+- The version is the PEP 440 pre-release `0.2.0rc2`, leaving `0.2.0` unburned.
+- Package metadata follows PEP 639: `license = "Apache-2.0"`,
+  `license-files = ["LICENSE", "NOTICE"]`, plus `readme` and `authors`.
+- The `NOTICE` ships in both artifacts — under `dist-info/licenses/` in the
+  wheel and at the root of the sdist.
+- `scripts/e2e.py` gates on exact vector counts (CardDemo 10/10, commercial loan
+  26/26) instead of only requiring a green run, so a suite that silently drops
+  cases fails.
+- CI declares Python 3.11, 3.12 and 3.13, and builds and smoke-installs both the
+  wheel and the sdist. Each matrix leg uploads under its own artifact name
+  (`xray-verification-py3.11`, `…-py3.12`, `…-py3.13`); `upload-artifact@v4`
+  refuses a second upload to the same name, so a shared name would have failed
+  every leg but the first.
+- The parser no longer leaks wrapped `USING` headers into procedure bodies, and
+  the pipeline emits services for called programs that only have vectors.
+- The version guard in `tests/cli/test_version.py` pins all four copies —
+  `pyproject.toml`, `pipeline.VERSION`, `snapshot.VERSION` and the `sbom.json`
+  root.
+
+### Removed
+
+- The `--no-llm` flag. `xray generate` passed `gateway=None` regardless of its
+  value, so the switch implied an opt-out that never happened. `xray generate`
+  is now offline by construction, and a test pins that it never constructs a
+  gateway and that the flag is rejected.
+
+### Fixed
+
+- GnuCOBOL rejected the commercial copybooks' level-05 `USING` parameters
+  (`not level 01 or 77`); every parameter is now a standard level-01 item.
+- README and scorecard corrections: the release tag is stated next to the PEP 440
+  version, a paragraph that a line-leading `+` had turned into a list item is
+  repaired, the stale "this commit" gate note is retired, and the pre-ship
+  blockers are ordered before the resolved rows.
+
+### Security
+
+- The only code path that opens a network connection is the optional loopback
+  LLM gateway, which rejects any base URL that is not `http://127.0.0.1` or
+  `http://localhost`. The sole remaining gateway constructor is the MCP
+  `refactor_to_spring_boot` tool with `llm="local"`; the CLI has no gateway path
+  at all.
+- The MCP HTTP listener is fail-closed: no token, no start. The credential is
+  compared in constant time, never logged, and the FastMCP DNS-rebinding
+  protection for loopback hosts stays enabled.
+- Audit records reject credential fields at the writer instead of redacting
+  them, and an unwritable trail fails the request rather than silently stopping.
+
+## [0.2.0rc1] - 2026-12-03
+
+Tagged `v0.2.0-rc.1` at `2230b53`. The first release candidate: no pilot claim,
+and no hosted CI or `/cso` evidence.
+
+### Added
+
+- A buyer-facing README with quickstart, the CLI reference, the air-gapped
+  verification rules and the supported/bounded scope lists.
+- `docs/AUDIT_SCORECARD.md`, grading the parser, graph, interpreter, Java
+  emitter, packaging, spec fidelity and repository hygiene against measured
+  evidence.
+- Portable snapshots: source text is embedded and the host root is replaced with
+  `<ROOT>`, so the dashboard and regeneration work from the archive alone.
+- Detached HMAC-SHA256 and Ed25519 signatures over `snapshot.json` and
+  `evidence.json`, verified on read and failing closed, including a 403 for
+  evidence when a signature is missing or mismatched.
+- Opt-in bearer auth for `/api/*` on the dashboard, with the token held in
+  process memory and in `sessionStorage` in the browser. A browser test drives
+  the real 401 → token prompt → 200 lifecycle and asserts that the token stays
+  out of `localStorage`.
+- Pinned CI supply chain: hashed `requirements.lock`, a CycloneDX 1.6
+  `sbom.json`, a pinned JUnit launcher and Maven, and an offline seeded
+  repository.
+
+## [0.1.0-pilot-baseline] - 2026-12-02
+
+Tagged `v0.1.0-pilot-baseline` at `e812465`. The pinned supply-chain baseline
+that predates the scored audit. It is not a release and, per `SECURITY.md`, is
+not a supported version.

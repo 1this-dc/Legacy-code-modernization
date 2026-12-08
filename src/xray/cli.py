@@ -71,6 +71,23 @@ def main(argv: list[str] | None = None) -> int:
         default=os.environ.get("XRAY_SIGNING_KEY") or None,
         help="local keyfile used to verify signed snapshots and evidence",
     )
+    serve.add_argument(
+        "--audit-log",
+        default=os.environ.get("XRAY_AUDIT_LOG") or None,
+        help="append one JSON line per /api request to this file (default: XRAY_AUDIT_LOG)",
+    )
+
+    audit = sub.add_parser("audit", help="apply retention to the audit trail")
+    audit.add_argument("action", choices=["prune"])
+    audit.add_argument(
+        "--log",
+        default=os.environ.get("XRAY_AUDIT_LOG") or None,
+        help="JSONL audit trail to prune (default: XRAY_AUDIT_LOG)",
+    )
+    audit.add_argument("--keep-days", type=int, required=True,
+                       help="keep events newer than this many days")
+    audit.add_argument("--dry-run", action="store_true",
+                       help="report what would be removed without rewriting the file")
 
     args = parser.parse_args(argv)
     if args.command is None:
@@ -123,6 +140,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"archive: {archive}")
         return 0
 
+    if args.command == "audit":
+        if not args.log:
+            parser.error("audit prune requires --log or XRAY_AUDIT_LOG")
+        from xray.audit import prune
+
+        report = prune(Path(args.log), keep_days=args.keep_days, dry_run=args.dry_run)
+        print(
+            f"audit: kept={report['kept']} removed={report['removed']} "
+            f"unparsed={report['unparsed']} cutoff={report['cutoff']}"
+            f"{' (dry run)' if report['dry_run'] else ''}"
+        )
+        return 0
+
     if args.command == "serve":
         import uvicorn
 
@@ -133,6 +163,7 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.java) if args.java else None,
             token=args.token or None,
             signing_key=args.signing_key,
+            audit_log=args.audit_log or None,
         )
         uvicorn.run(
             application,

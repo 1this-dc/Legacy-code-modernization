@@ -1,10 +1,10 @@
 # COBOL X-Ray — Post-Remediation Audit Scorecard
 
-**Verification date:** 5 Dec 2026
+**Verification date:** 8 Dec 2026
 
 **Scope:** parser, graph, interpreter, Java emitter, offline Maven and JUnit execution gates, packaging, snapshot signing, spec fidelity, release engineering
 
-**Result:** PASS — 263 passed, 9 host-limited skips; Maven and JUnit gates 10/10 (CardDemo) and 26/26 (commercial loan); GnuCOBOL Tier B 26/26; browser E2E 18 assertions, 0 failures
+**Result:** PASS — 319 passed, 9 host-limited skips; Maven and JUnit gates 10/10 (CardDemo) and 26/26 (commercial loan); GnuCOBOL Tier B 26/26; browser E2E 18 assertions, 0 failures
 
 > Supersedes the interim short audit. The older short report's **133 passed / 1 failed / 1 skipped** result and its grades describe the **Before** state.
 
@@ -12,7 +12,7 @@
 
 | Gate | What ran | Result |
 |---|---|---|
-| Full Python suite | `PYTHONPATH=src python -m pytest -o addopts="" -q` with JDK 21 and GnuCOBOL 3.3 on PATH | **263 passed, 9 skipped, 0 failed** (146.15 s) |
+| Full Python suite | `PYTHONPATH=src python -m pytest -o addopts="" -q` with JDK 21 and GnuCOBOL 3.3 on PATH | **319 passed, 9 skipped, 0 failed** (159.00 s) |
 | Maven discovery tests | `tests/codegen/test_maven_gate.py` | **6 passed**, including PATH-less `build/tools` resolution, the explicit override and both corpus gates |
 | Offline Maven Spring Boot gate | `scripts/e2e.py --engine maven` → `mvn -o -B -ntp test` | **BUILD SUCCESS**, Surefire **10/10** (CardDemo) and **26/26** (commercial loan), 0 failures/errors/skips |
 | JUnit execution | `scripts/e2e.py --engine junit` → console launcher 1.10.2 | **10/10** (CardDemo) and **26/26** (commercial loan), 0 failures/errors |
@@ -61,7 +61,7 @@ The 9 skips are all symlink-privilege tests (`tests/security/test_sec08_paths.py
 4. **The Maven repository must be seeded online once.** The gate itself never downloads, but an air-gapped host needs a pre-populated `build/tools/m2` (or `XRAY_MAVEN_REPO`).
 5. **Two fixture corpora, not an estate.** CardDemo plus the five-program commercial-loan corpus exercise `CALL`, `COMP-3` and level-88 flags, and the Tier B oracle runs wherever `cobc` is installed; DB2, file I/O and JCL stay inventory-level, so there is still no estate-scale evidence.
 6. **`GO TO`, `CALL`, file I/O and DB2 are bounded.** CICS is out of scope and reported; `EXEC SQL` is inventoried but not executed; JCL/VSAM/QSAM/GDG are inventory-level only.
-7. **Authentication and operations are incomplete.** Bearer auth is opt-in for `/api/*`; MCP has no authentication; structured audit events, retention/purge controls (SEC-03, SEC-09) and response caps/pagination (SEC-10) are still open.
+7. **Security controls exist; operating them is still the operator's job.** The code-level gaps are closed: MCP `streamable-http` refuses to start without a bearer token and rejects unauthenticated requests, API and MCP calls can append a structured JSONL trail (token fingerprint only, never source or credential), `xray audit prune` applies retention atomically, and list endpoints cap at 1000 rows with `Link` pagination. What remains is policy: dashboard bearer auth is opt-in, the trail is written only when `--audit-log` is configured, and nothing schedules pruning.
 8. **Nine tests are host-limited.** Windows symlink policy denies the privilege those tests need, so they skip rather than pass.
 
 ## Reproduction
@@ -87,7 +87,7 @@ Latest artifacts: `build/e2e-maven.log`, the Maven-mode pack in `build/snap/`, t
 | P0 | Run the full workflow on a hosted Linux runner | The YAML is validated and mirrored locally, but no hosted run exists; this is the remaining release evidence. | S |
 | P0 | Assess `/cso` against the release commit | An unassessed security review blocks any pilot tag, by policy. | M |
 | P1 | ~~Add an estate corpus or the GnuCOBOL Tier B oracle~~ — **done (Recommendation 7)** | Five-program commercial corpus (12 cases / 26 fields), exact-count gates in `scripts/e2e.py`, and a `cobc` parity oracle wired into CI. | — |
-| P1 | Authenticate MCP and add audit/retention controls | SEC-03 and SEC-09 are production blockers; MCP currently has no auth. | M |
+| P1 | ~~Authenticate MCP and add audit/retention controls~~ — **done 8 Dec 2026** | MCP `streamable-http` now requires `--token`/`XRAY_MCP_TOKEN` and fails closed without it; API and MCP calls can write a JSONL audit trail; `xray audit prune` applies retention atomically; SEC-10 list caps and pagination are in place. | — |
 | P2 | Add signed wheel or container provenance | The wheel is reproducible but not signed and has no OCI artifact. | M |
 | P2 | Add response caps and pagination to the API | SEC-10; matters more as estates grow. | S–M |
 | P2 | Split `MVP_PLAN.md` into spec/architecture vs historical roadmap | A 1,334-line mixed document is hard to review and easy to cite incorrectly. | S |
@@ -99,7 +99,7 @@ The deterministic no-LLM path, explicit `RoundingMode` on every receiver, hand-a
 ### Suggested release gates
 
 - **v0.2.0-rc.1 (tag at `2230b53`):** release candidate only. Maven and JUnit gates green, browser E2E 18 assertions with 0 failures, hashed lock and SBOM, signed snapshots. No pilot claim.
-- **v0.2.0-rc.2 / `0.2.0rc2` (5 Dec 2026):** the rc.1 candidate plus NOTICE packaging, a PEP 440 pre-release version, `xray --version`, 263 passing tests and a rebuilt wheel and sdist. Still no hosted CI or CSO evidence.
+- **v0.2.0-rc.2 / `0.2.0rc2` (8 Dec 2026):** the rc.1 candidate plus NOTICE packaging, a PEP 440 pre-release version, `xray --version`, MCP HTTP authentication, the JSONL audit trail with `xray audit prune`, capped and paged list endpoints, 319 passing tests and a rebuilt wheel and sdist. Still no hosted CI or CSO evidence.
 - **v0.2.0-pilot-ready is blocked.** Recreate it only after (1) the full workflow runs green on a hosted Linux runner and (2) a `/cso` audit against the release commit completes with findings triaged. The earlier `-pilot-ready` tag was deleted for exactly this reason; do not recreate it early.
 - **v0.3.0 (production-candidate):** estate corpus, MCP authentication, SEC-03/SEC-09 audit and retention controls, API caps, signed artifacts.
 - **Estate proof (partially delivered):** the commercial-loan corpus covers `CALL` across five programs; DB2 and file I/O paths are still required before any claim beyond the shipped fixtures.
@@ -114,9 +114,9 @@ Verified 4 Dec 2026 with GnuCOBOL 3.3-dev (user-scope Windows install) and the o
 - **Defect the compiler found.** The copybooks originally nested `USING` parameters at level 05, which GnuCOBOL rejects (`not level 01 or 77`); every parameter is now a standard level-01 item. The parser also stopped leaking wrapped `USING` headers into procedure bodies, and the pipeline now emits services for called programs that only have vectors.
 - **CI.** The Ubuntu job installs `gnucobol` and runs Tier B after the Maven gate, while the pytest hook skips cleanly where `cobc` is absent. The hosted run remains the first Linux execution: locally the oracle ran on GnuCOBOL 3.3-dev for Windows.
 
-## Pre-ship gate — 5 Dec 2026
+## Pre-ship gate — 8 Dec 2026
 
-Re-checked against `HEAD` after the 5 Dec ship-readiness polish. Packaging, versioning, CLI and docs now look like a release; the hosted CI run and the CSO audit are the remaining gates. The code is RC-ready; the release is not.
+Re-checked against `HEAD` after the 8 Dec security pass (MCP authentication, the audit trail and API caps). Packaging, versioning, CLI, security and docs now look like a release; the hosted CI run and the CSO audit are the remaining gates. The code is RC-ready; the release is not.
 
 | # | Blocker | Evidence | Action |
 |---|---|---|---|

@@ -50,7 +50,10 @@ Everything else is fully offline:
 - The Tier-B oracle (`scripts/tier_b_oracle.py`) shells out to a local `cobc`.
 - `xray serve` binds `127.0.0.1` only.
 - `xray-mcp` defaults to stdio transport, and its `streamable-http` mode
-  refuses a non-loopback host.
+  refuses a non-loopback host **and** a missing bearer token: the HTTP listener
+  cannot start without `--token` / `XRAY_MCP_TOKEN`, and every request must
+  present it. The stdio transport inherits the spawning operator's privileges
+  and therefore needs no token.
 
 The single caller is the MCP `refactor_module` tool with `llm="local"`, which
 constructs `OllamaGateway()` for javadoc suggestions; it is off by default
@@ -68,6 +71,13 @@ to a remote service.
   directory passed on the command line.
 - The API bearer token (`--token` / `XRAY_API_TOKEN`) is held in process memory
   and kept in `sessionStorage` by the dashboard, not `localStorage`.
+- When `--audit-log` / `XRAY_AUDIT_LOG` is configured, each API request and MCP
+  tool call appends one JSON line: UTC timestamp, route or tool, status,
+  outcome and a 12-character SHA-256 fingerprint of the token. The trail never
+  contains the token, the COBOL source, the ruleset or the evidence text.
+  Retention is explicit: `xray audit prune --log <file> --keep-days <n>`
+  rewrites the file atomically and preserves unparsable lines rather than
+  destroying records it does not understand.
 
 ## Scope
 

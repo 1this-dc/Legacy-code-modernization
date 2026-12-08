@@ -14,6 +14,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import Field
 
+from xray.audit import AuditLog
 from xray.mcp import service
 from xray.mcp.errors import XrayToolError
 from xray.mcp.models import (
@@ -49,19 +50,27 @@ def build_server(
     *,
     host: str = "127.0.0.1",
     port: int = 8765,
+    audit_log: str | Path | None = None,
 ) -> FastMCP:
     """Build an MCP server bound to one workspace root."""
     workspace = Path(root or os.environ.get("XRAY_MCP_ROOT") or Path.cwd()).resolve()
+    audit = AuditLog(audit_log)
 
-    def guarded(call):
+    def guarded(tool: str, call):
         try:
-            return call()
+            result = call()
         except XrayToolError as exc:
+            audit.emit("mcp.tool", tool=tool, outcome="refused", code=exc.code)
             raise ToolError(exc.render()) from exc
         except Exception as exc:  # noqa: BLE001 - never leak a raw traceback to a client
+            audit.emit(
+                "mcp.tool", tool=tool, outcome="error", error=type(exc).__name__
+            )
             raise ToolError(
                 f"INTERNAL_ERROR: {type(exc).__name__}: {exc}"
             ) from exc
+        audit.emit("mcp.tool", tool=tool, outcome="ok")
+        return result
 
     server = FastMCP(
         "xray_mcp",
@@ -113,7 +122,10 @@ def build_server(
             db2_tables, db2 summary and coverage (unsupported constructs, CICS,
             unparsed numeric pictures, copybooks).
         """
-        return guarded(lambda: service.analyze_module(workspace, module_path))
+        return guarded(
+            "analyze_cobol_module",
+            lambda: service.analyze_module(workspace, module_path),
+        )
 
     @server.tool(
         name="extract_business_rules",
@@ -158,6 +170,7 @@ def build_server(
             arithmetic, and CICS_OUT_OF_SCOPE when CICS is present.
         """
         return guarded(
+            "extract_business_rules",
             lambda: service.extract_business_rules(
                 workspace, module_path, include_evidence=include_evidence
             )
@@ -244,6 +257,7 @@ def build_server(
             log summary (records, digest, columns), generated files and warnings.
         """
         return guarded(
+            "generate_equivalence_tests",
             lambda: service.generate_equivalence_tests(
                 workspace,
                 module_path,
@@ -311,6 +325,7 @@ def build_server(
             reason naming each failed check.
         """
         return guarded(
+            "refactor_to_spring_boot",
             lambda: service.refactor_module(
                 workspace, module_path, llm=llm, output_dir=output_dir
             )
