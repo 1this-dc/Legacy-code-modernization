@@ -12,8 +12,8 @@ headings carry no compare links because the repository has no remote yet.
 
 ## [0.2.0rc2] - 2026-12-08
 
-The candidate supersedes `v0.2.0-rc.1`. Re-verified on 8 Dec 2026 with JDK 21
-and GnuCOBOL 3.3-dev on Windows: **319 passed, 9 skipped, 0 failed**; offline
+The candidate supersedes `v0.2.0-rc.1`. Re-verified on 9 Dec 2026 with JDK 21
+and GnuCOBOL 3.3-dev on Windows: **324 passed, 9 skipped, 0 failed**; offline
 Maven and JUnit runs at **10/10** (CardDemo) and **26/26** (commercial loan);
 Tier B **12 cases / 26 fields**; browser E2E **18 assertions, 0 failures**. The
 nine skips are symlink-privilege tests that Windows policy denies. The first
@@ -25,8 +25,10 @@ tests for the MCP guard, the audit trail and the API caps below.
 - Bearer authentication for the MCP `streamable-http` transport. Its tools write
   into the workspace root, so the listener refuses to start without `--token` /
   `XRAY_MCP_TOKEN`, rejects every request that does not carry it, and refuses any
-  non-lifespan, non-HTTP scope. The stdio transport is unchanged because the
-  client already spawns the process with the operator's privileges.
+  non-lifespan, non-HTTP scope. The guard is attached by the server builder, so
+  an embedded HTTP host gets it too, and building the HTTP app without a token
+  fails. The stdio transport is unchanged because the client already spawns the
+  process with the operator's privileges.
 - An append-only JSONL audit trail (`--audit-log` / `XRAY_AUDIT_LOG`) with one
   line per API request and MCP tool call: UTC timestamp, route or tool, status,
   outcome and a 12-character SHA-256 token fingerprint. The token, the COBOL

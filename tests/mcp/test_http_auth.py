@@ -6,6 +6,7 @@ import asyncio
 from pathlib import Path
 
 import pytest
+from mcp.types import LATEST_PROTOCOL_VERSION
 from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
@@ -17,6 +18,21 @@ from xray.mcp.server import build_server
 
 TOKEN = "mcp-test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
+REPO = Path(__file__).resolve().parents[2]
+MCP_HEADERS = {
+    "Accept": "application/json, text/event-stream",
+    "Content-Type": "application/json",
+}
+INITIALIZE = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+        "protocolVersion": LATEST_PROTOCOL_VERSION,
+        "capabilities": {},
+        "clientInfo": {"name": "pytest", "version": "0"},
+    },
+}
 
 
 def make_client() -> tuple[TestClient, list[str | None]]:
@@ -113,6 +129,38 @@ def test_an_empty_token_is_refused_at_construction():
         BearerAuthMiddleware(lambda scope, receive, send: None, "")
 
 
+def test_the_server_returns_a_guarded_http_app():
+    """The guard is part of building the app, not a step a host can forget."""
+
+    server = build_server(root=REPO, token=TOKEN)
+
+    assert isinstance(server.streamable_http_app(), BearerAuthMiddleware)
+
+
+def test_building_the_http_app_without_a_token_is_refused():
+    server = build_server(root=REPO)
+
+    with pytest.raises(ValueError, match="bearer token"):
+        server.streamable_http_app()
+
+
+def test_embedded_http_app_rejects_an_unauthenticated_initialize():
+    server = build_server(root=REPO, token=TOKEN)
+    app = server.streamable_http_app()
+
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        denied = client.post("/mcp", json=INITIALIZE, headers=MCP_HEADERS)
+        assert denied.status_code == 401
+        assert denied.json() == {"detail": "authentication required"}
+
+        allowed = client.post(
+            "/mcp", json=INITIALIZE, headers={**MCP_HEADERS, **AUTH}
+        )
+        assert allowed.status_code == 200
+        assert allowed.json()["result"]["serverInfo"]["name"]
+        assert TOKEN not in allowed.text
+
+
 def test_http_transport_without_a_token_refuses_to_start(monkeypatch, capsys):
     monkeypatch.delenv("XRAY_MCP_TOKEN", raising=False)
     assert mcp_main(["--transport", "streamable-http"]) == 2
@@ -128,5 +176,5 @@ def test_non_loopback_host_is_still_refused(monkeypatch, capsys):
 
 def test_stdio_still_builds_without_a_token(monkeypatch):
     monkeypatch.delenv("XRAY_MCP_TOKEN", raising=False)
-    server = build_server(root=Path(__file__).resolve().parents[2])
+    server = build_server(root=REPO)
     assert server is not None

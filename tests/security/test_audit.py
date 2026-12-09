@@ -65,6 +65,16 @@ def test_emit_refuses_to_record_a_credential(tmp_path: Path):
     assert not (tmp_path / "audit.jsonl").exists()
 
 
+def test_emit_fails_loudly_when_the_trail_cannot_be_written(tmp_path: Path):
+    blocked = tmp_path / "audit.jsonl"
+    blocked.mkdir()  # a directory cannot be opened for append
+
+    with pytest.raises(OSError):
+        AuditLog(blocked).emit("api.request", route="/api/overview", status=200)
+
+    assert list(blocked.iterdir()) == []
+
+
 def test_emit_requires_an_event_name(tmp_path: Path):
     with pytest.raises(ValueError):
         AuditLog(tmp_path / "audit.jsonl").emit("")

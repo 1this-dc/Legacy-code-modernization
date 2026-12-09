@@ -52,8 +52,10 @@ Everything else is fully offline:
 - `xray-mcp` defaults to stdio transport, and its `streamable-http` mode
   refuses a non-loopback host **and** a missing bearer token: the HTTP listener
   cannot start without `--token` / `XRAY_MCP_TOKEN`, and every request must
-  present it. The stdio transport inherits the spawning operator's privileges
-  and therefore needs no token.
+  present it. The guard is attached by the server builder, so an embedded HTTP
+  host gets the same protection and an app build without a token fails. The
+  stdio transport inherits the spawning operator's privileges and therefore
+  needs no token.
 
 The single caller is the MCP `refactor_module` tool with `llm="local"`, which
 constructs `OllamaGateway()` for javadoc suggestions; it is off by default

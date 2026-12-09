@@ -27,11 +27,15 @@ def events(path: Path) -> list[dict]:
 
 
 @pytest.fixture(scope="module")
-def secured(tmp_path_factory):
-    root = tmp_path_factory.mktemp("audit-api")
-    snapshot = root / "snap"
-    pipeline.analyze(FIXTURES, snapshot)
-    log = root / "audit.jsonl"
+def snapshot(tmp_path_factory) -> Path:
+    target = tmp_path_factory.mktemp("audit-api") / "snap"
+    pipeline.analyze(FIXTURES, target)
+    return target
+
+
+@pytest.fixture(scope="module")
+def secured(snapshot: Path, tmp_path_factory):
+    log = tmp_path_factory.mktemp("audit-trail") / "audit.jsonl"
     return TestClient(create_app(snapshot, token=TOKEN, audit_log=log)), log
 
 
@@ -58,6 +62,27 @@ def test_api_does_not_audit_the_public_health_probe(secured):
     before = len(events(log))
     assert client.get("/api/health").status_code == 200
     assert len(events(log)) == before
+
+
+def test_api_fails_the_request_when_the_trail_cannot_be_written(
+    snapshot: Path, tmp_path: Path
+):
+    """An unauditable read is refused, not served silently."""
+
+    blocked = tmp_path / "audit.jsonl"
+    blocked.mkdir()
+    client = TestClient(
+        create_app(snapshot, token=TOKEN, audit_log=blocked),
+        raise_server_exceptions=False,
+    )
+
+    response = client.get(
+        "/api/overview", headers={"Authorization": f"Bearer {TOKEN}"}
+    )
+
+    assert response.status_code == 500
+    # Liveness is excluded from the trail, so it still answers.
+    assert client.get("/api/health").status_code == 200
 
 
 def test_cli_prune_reports_and_rewrites(tmp_path: Path, monkeypatch, capsys):

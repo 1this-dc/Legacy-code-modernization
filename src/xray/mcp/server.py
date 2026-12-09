@@ -2,13 +2,15 @@
 
 Transport is deliberately separate from policy. ``build_server`` can be driven
 by stdio, streamable HTTP or an in-memory test session with identical behaviour.
+The HTTP app carries its bearer guard from the moment it is built, so a host
+that embeds the server cannot serve the writer tools unauthenticated.
 """
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
@@ -16,6 +18,7 @@ from pydantic import Field
 
 from xray.audit import AuditLog
 from xray.mcp import service
+from xray.mcp.auth import ASGIApp, BearerAuthMiddleware
 from xray.mcp.errors import XrayToolError
 from xray.mcp.models import (
     AnalysisResult,
@@ -45,14 +48,43 @@ Guarantees:
 """
 
 
+class XrayMCPServer(FastMCP):
+    """FastMCP whose streamable HTTP app is guarded when it is built.
+
+    The bearer middleware is applied by the server, not by the caller, so an
+    embedded host (uvicorn, a gateway, a test client) cannot serve the writer
+    tools unauthenticated by forgetting the wrapper. stdio never builds an HTTP
+    app, so it needs no token.
+    """
+
+    def __init__(self, *args: Any, token: str | None = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._http_token = token or None
+
+    def streamable_http_app(self) -> ASGIApp:
+        if not self._http_token:
+            raise ValueError(
+                "refusing to build the streamable HTTP app without a bearer "
+                "token: pass token= to build_server (CLI: --token or "
+                "XRAY_MCP_TOKEN)"
+            )
+        return BearerAuthMiddleware(super().streamable_http_app(), self._http_token)
+
+
 def build_server(
     root: Path | str | None = None,
     *,
     host: str = "127.0.0.1",
     port: int = 8765,
+    token: str | None = None,
     audit_log: str | Path | None = None,
-) -> FastMCP:
-    """Build an MCP server bound to one workspace root."""
+) -> XrayMCPServer:
+    """Build an MCP server bound to one workspace root.
+
+    ``token`` is the bearer credential for the streamable HTTP transport. The
+    server keeps it and refuses to build the HTTP app without one, so the guard
+    cannot be lost by a caller that embeds the app directly. stdio ignores it.
+    """
     workspace = Path(root or os.environ.get("XRAY_MCP_ROOT") or Path.cwd()).resolve()
     audit = AuditLog(audit_log)
 
@@ -72,8 +104,9 @@ def build_server(
         audit.emit("mcp.tool", tool=tool, outcome="ok")
         return result
 
-    server = FastMCP(
+    server = XrayMCPServer(
         "xray_mcp",
+        token=token,
         instructions=INSTRUCTIONS,
         host=host,
         port=port,

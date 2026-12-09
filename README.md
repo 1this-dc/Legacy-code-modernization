@@ -84,8 +84,10 @@ cannot produce an unbounded response.
 
 `xray-mcp --transport streamable-http` is loopback-only and **requires** a
 bearer token (`--token` / `XRAY_MCP_TOKEN`); without one it refuses to start.
-The default stdio transport needs no token, because the client already spawns
-the process with the operator's own privileges. See
+The guard is applied when `build_server` builds the HTTP app, so an embedded
+host cannot serve the tools unauthenticated either. The default stdio transport
+needs no token, because the client already spawns the process with the
+operator's own privileges. See
 [docs/MCP_SERVER.md](docs/MCP_SERVER.md).
 
 ### Full end-to-end check

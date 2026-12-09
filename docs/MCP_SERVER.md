@@ -37,6 +37,10 @@ write into `--root`. The transport is therefore closed by default:
 
 - `--token` (or `XRAY_MCP_TOKEN`) is mandatory. Starting `streamable-http`
   without it exits 2 with a message naming both.
+- The guard is applied when the server builds the HTTP app, not by the CLI.
+  `build_server(..., token=...)` returns a server whose `streamable_http_app()`
+  is already wrapped, and the build raises without a token. An embedded host
+  therefore cannot serve the tools unauthenticated by forgetting a wrapper.
 - Every path on the listener requires `Authorization: Bearer <token>`. A
   missing, malformed, duplicated or wrong credential gets `401` with
   `WWW-Authenticate: Bearer realm="xray-mcp"` and `Cache-Control: no-store`.
@@ -176,6 +180,6 @@ The suite drives the server through an in-memory MCP session and through a
 spawned stdio process, covering schema discovery, annotations, all four tools
 and malformed mainframe input. `tests/mcp/test_http_auth.py` covers the HTTP
 guard: missing, wrong, malformed and duplicated credentials are rejected with
-401, the exact token passes through, and `streamable-http` refuses to start
-without one. `tests/mcp/test_tool_audit.py` covers the trail: a successful call
+401, the exact token passes through, the server-built app is guarded, and both
+the CLI and the app build refuse to run without a token. `tests/mcp/test_tool_audit.py` covers the trail: a successful call
 writes `outcome: ok`, and a refusal writes the stable error code.

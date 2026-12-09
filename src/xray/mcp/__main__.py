@@ -4,7 +4,9 @@ stdio is the default because the appliance ships to desktops and CI runners.
 Streamable HTTP is loopback-only: an air-gapped engine has no business listening
 on a routable interface, so a non-loopback host is refused instead of warned.
 That listener also needs a bearer token, because its tools write into the
-workspace root and any local process can reach an unauthenticated port.
+workspace root and any local process can reach an unauthenticated port. The
+server applies that guard when it builds the HTTP app, so this CLI cannot skip
+it and neither can an embedded host.
 """
 
 from __future__ import annotations
@@ -69,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
         root=Path(args.root),
         host=args.host,
         port=args.port,
+        token=args.token,
         audit_log=args.audit_log or None,
     )
 
@@ -78,13 +81,10 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    from xray.mcp.auth import BearerAuthMiddleware
-
-    # transport_security stays at the FastMCP default, which enables
-    # DNS-rebinding protection for loopback hosts.
-    app = BearerAuthMiddleware(server.streamable_http_app(), args.token)
+    # The app already carries the bearer guard; transport_security stays at the
+    # FastMCP default, which enables DNS-rebinding protection for loopback hosts.
     uvicorn.run(
-        app,
+        server.streamable_http_app(),
         host=args.host,
         port=args.port,
         log_level="info",
