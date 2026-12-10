@@ -2,5 +2,7 @@
 # normalise their line endings or the recorded SHA-256 citations stop matching.
 evals/snippets/*.cbl -text
 
-# The commercial-loan manifest cites byte-exact SHA-256 values.
-fixtures/corpus_commercial_loan/** -text
+# The corpus manifests cite byte-exact SHA-256 values, so every fixture must
+# be checked out exactly as stored; otherwise a Windows CRLF checkout hashes
+# different bytes than a Linux one.
+fixtures/** -text

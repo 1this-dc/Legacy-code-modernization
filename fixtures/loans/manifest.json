@@ -10,7 +10,7 @@
     },
     {
       "path": "expected/parity_vectors.csv",
-      "sha256": "b4dd6e12029a4f71e56c34a238808488920943ee10d8375a4a3e5545074d2d39"
+      "sha256": "fae993f2f724ca179355ac8c8f353c710777c2673caf5f9930f815967ee52fbc"
     },
     {
       "path": "expected/tier_b_reference.json",
