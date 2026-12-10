@@ -105,7 +105,7 @@ The deterministic no-LLM path, explicit `RoundingMode` on every receiver, hand-a
 - **v0.2.0 (10 Dec 2026):** first public release. Same code as `v0.2.0-rc.2` plus the fixture portability fix; hosted CI green on Python 3.11–3.13 (328 passed, 5 skipped); wheel and sdist attached to the release. `/cso` still unassessed.
 - **Local sweep (10 Dec 2026):** `deepseek-r1:8b` reviewed 32 windows over the 12 security-relevant files. 9 High and 15 Medium claims, 0 confirmed after triage; no code change, so `0.2.0` keeps its artifacts.
 - **v0.2.0-pilot-ready is blocked.** The hosted CI condition is met. Recreate the tag only after a `/cso` audit against the release commit completes with findings triaged. The earlier `-pilot-ready` tag was deleted for exactly this reason; do not recreate it early.
-- **v0.3.0 (production-candidate):** estate corpus, MCP authentication, SEC-03/SEC-09 audit and retention controls, API caps, signed artifacts.
+- **v0.3.0 (production-candidate):** estate corpus, scheduled audit retention, signed artifacts and container provenance, and bootable Spring Boot output.
 - **Estate proof (partially delivered):** the commercial-loan corpus covers `CALL` across five programs; DB2 and file I/O paths are still required before any claim beyond the shipped fixtures.
 
 ## Recommendation 7 — estate proof (complete)
@@ -118,9 +118,9 @@ Verified 4 Dec 2026 with GnuCOBOL 3.3-dev (user-scope Windows install) and the o
 - **Defect the compiler found.** The copybooks originally nested `USING` parameters at level 05, which GnuCOBOL rejects (`not level 01 or 77`); every parameter is now a standard level-01 item. The parser also stopped leaking wrapped `USING` headers into procedure bodies, and the pipeline now emits services for called programs that only have vectors.
 - **CI.** The Ubuntu job installs `gnucobol` and runs Tier B after the Maven gate, while the pytest hook skips cleanly where `cobc` is absent. The hosted run is the first Linux execution (GnuCOBOL 3.2.0, `cases=12 fields=26`); locally the oracle ran on GnuCOBOL 3.3-dev for Windows.
 
-## Pre-ship gate — 8 Dec 2026
+## Pre-ship gate — closed 10 Dec 2026
 
-Re-checked against `HEAD` after the 8 Dec security pass (MCP authentication, the audit trail and API caps). Packaging, versioning, CLI, security and docs now look like a release; the hosted CI run is green and the CSO audit is the remaining gate. The code is RC-ready.
+Re-checked against `HEAD` after the 8 Dec security pass and closed with the 10 Dec release. Packaging, versioning, CLI, security and docs look like a release, and the hosted CI run is green. The CSO audit is the one open item; it is optional for `0.2.0` and required before a pilot tag.
 
 | # | Blocker | Evidence | Action |
 |---|---|---|---|
