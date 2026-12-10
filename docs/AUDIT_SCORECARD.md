@@ -76,11 +76,11 @@ python scripts/e2e.py --engine junit \
 python -m pip wheel . --no-deps --wheel-dir dist
 ```
 
-Latest artifacts: `build/e2e-maven.log`, the Maven-mode pack in `build/snap/`, the preserved JUnit-mode pack in `build/snap.junit-backup/`, and the `0.2.0rc2` wheel and sdist in `dist/`.
+Latest artifacts: `build/e2e-maven.log`, the Maven-mode pack in `build/snap/`, the preserved JUnit-mode pack in `build/snap.junit-backup/`, and the `0.2.0` wheel and sdist in `dist/`.
 
 ## Recommended upgrades
 
-**Release verdict:** the `0.2.0rc2` candidate is technically credible as a release candidate: the build, test and signature claims are measured rather than asserted. It is not a pilot release. Pilot tagging stays blocked until `/cso` is assessed and triaged; the hosted workflow is green.
+**Release verdict:** the `0.2.0` release is technically credible: the build, test and signature claims are measured rather than asserted. It is not a pilot release. Pilot tagging stays blocked until `/cso` is assessed and triaged; the hosted workflow is green.
 
 | Priority | Upgrade | Why it matters | Effort |
 |---|---|---|---|
@@ -100,6 +100,7 @@ The deterministic no-LLM path, explicit `RoundingMode` on every receiver, hand-a
 
 - **v0.2.0-rc.1 (tag at `2230b53`):** release candidate only. Maven and JUnit gates green, browser E2E 18 assertions with 0 failures, hashed lock and SBOM, signed snapshots. No pilot claim.
 - **v0.2.0-rc.2 / `0.2.0rc2` (8 Dec 2026):** the rc.1 candidate plus NOTICE packaging, a PEP 440 pre-release version, `xray --version`, MCP HTTP authentication, the JSONL audit trail with `xray audit prune`, capped and paged list endpoints, 324 passing tests and a rebuilt wheel and sdist. No hosted CI or CSO evidence at that date; the hosted run followed on 10 Dec 2026.
+- **v0.2.0 (10 Dec 2026):** first public release. Same code as `v0.2.0-rc.2` plus the fixture portability fix; hosted CI green on Python 3.11–3.13 (328 passed, 5 skipped); wheel and sdist attached to the release. `/cso` still unassessed.
 - **v0.2.0-pilot-ready is blocked.** Recreate it only after (1) the full workflow runs green on a hosted Linux runner and (2) a `/cso` audit against the release commit completes with findings triaged. The earlier `-pilot-ready` tag was deleted for exactly this reason; do not recreate it early.
 - **v0.3.0 (production-candidate):** estate corpus, MCP authentication, SEC-03/SEC-09 audit and retention controls, API caps, signed artifacts.
 - **Estate proof (partially delivered):** the commercial-loan corpus covers `CALL` across five programs; DB2 and file I/O paths are still required before any claim beyond the shipped fixtures.
@@ -135,4 +136,4 @@ Re-checked against `HEAD` after the 8 Dec security pass (MCP authentication, the
 - **The network boundary is now documented** in `SECURITY.md`, and writing it turned up a dead switch: the CLI passed `gateway=None` unconditionally, so `--no-llm` did nothing. The flag is gone; `xray generate` is offline by construction, and the only gateway constructor is the MCP `refactor_module` tool with `llm="local"`, whose endpoint must be loopback.
 - **Tier B on Linux remains unproven.** A local WSL2 attempt on 4 Dec found `Microsoft-Windows-Subsystem-Linux`, `VirtualMachinePlatform`, `HypervisorPlatform` and `Hyper-V` all disabled (`InstallState = 2`); enabling them needs elevation plus a restart, and the elevation request was declined, so no system change was made. CI is the fastest route to Linux evidence.
 
-**Ship checklist:** license and NOTICE shipped in the wheel and sdist (done) → version set to `0.2.0rc2` with runtime constants and SBOM in sync (done) → distribution rebuilt from `HEAD` and smoke-installed (done) → remote added (done) → `verify` green on Linux (done 10 Dec 2026) → CSO assessed → `v0.2.0-rc.2` tagged at `ca9bb91` and published with both artifacts (done) → `0.2.0` published once. Everything else on this page is post-0.2.0 work.
+**Ship checklist:** license and NOTICE shipped in the wheel and sdist (done) → version set to `0.2.0rc2` with runtime constants and SBOM in sync (done) → distribution rebuilt from `HEAD` and smoke-installed (done) → remote added (done) → `verify` green on Linux (done 10 Dec 2026) → CSO assessed → `v0.2.0-rc.2` tagged at `ca9bb91` and published with both artifacts (done) → `0.2.0` published as the latest release on 10 Dec 2026 (done). Everything else on this page is post-0.2.0 work.

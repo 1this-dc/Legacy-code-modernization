@@ -5,11 +5,31 @@ All notable changes to COBOL X-Ray are recorded here. The format follows
 [PEP 440](https://peps.python.org/pep-0440/) pre-release spellings
 (`0.2.0rc2`) and tags use the hyphenated form (`v0.2.0-rc.2`).
 
-The project is a **release candidate**. `0.2.0` is reserved for the final
-publication, and `v0.2.0-pilot-ready` is deliberately not tagged: pilot status
-requires an assessed `/cso` security audit; the hosted Linux CI run passed on
-10 Dec 2026. Each
-version heading links to the commit range on GitHub.
+The project is at **0.2.0**. The hosted Linux CI run passed on 10 Dec 2026 and
+both artifacts ship with the release. The gstack `/cso` audit is still
+unassessed: the workflow job fails closed until `ANTHROPIC_API_KEY` exists, so no
+`/cso` result is claimed. Each version heading links to the commit range on
+GitHub.
+
+## [0.2.0] - 2026-12-10
+
+The first public release, tagged `v0.2.0`. It carries every change from
+`0.2.0rc2` plus the fixes the first hosted run found.
+
+Verified on hosted Ubuntu at the release commit: **328 passed, 5 skipped,
+0 failed** on Python 3.11, 3.12 and 3.13, with offline Maven **10/10**, JUnit
+**26/26**, Tier B **12 cases / 26 fields** on GnuCOBOL 3.2.0, the installed-wheel
+and sdist smoke, and the Chromium end-to-end suite green. The local Windows run
+measured 324 passed and 9 skipped; the four extra passes are symlink-containment
+tests Windows policy denies.
+
+### Fixed
+
+- A Windows checkout rewrote the loans parity CSV to CRLF, so its recorded
+  SHA-256 matched there and failed on Linux. The fixture tree is now `-text` and
+  the loans manifest records the stored bytes.
+- `[project.urls]` publishes the homepage, repository, issue tracker and
+  changelog, so the wheel metadata points at this repository.
 
 ## [0.2.0rc2] - 2026-12-08
 
@@ -154,6 +174,7 @@ Tagged `v0.1.0-pilot-baseline` at `e812465`. The pinned supply-chain baseline
 that predates the scored audit. It is not a release and, per `SECURITY.md`, is
 not a supported version.
 
+[0.2.0]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0-rc.2...v0.2.0
 [0.2.0rc2]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0-rc.1...v0.2.0-rc.2
 [0.2.0rc1]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.1.0-pilot-baseline...v0.2.0-rc.1
 [0.1.0-pilot-baseline]: https://github.com/1this-dc/Legacy-code-modernization/releases/tag/v0.1.0-pilot-baseline

@@ -19,7 +19,7 @@ from xray.paths import resolve_within
 
 SCHEMA = 1
 TOOL = "cobol-xray"
-VERSION = "0.2.0rc2"
+VERSION = "0.2.0"
 
 # Files that can influence the analysis. Logs and expected values are included
 # because the equivalence matrix is part of the evidence.

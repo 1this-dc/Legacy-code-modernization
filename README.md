@@ -9,11 +9,11 @@ The pipeline is deterministic: no model calls are required, every generated
 artifact is hashed, and the snapshot alone is enough to regenerate and re-test
 the Java output after the original COBOL tree is gone.
 
-**Release status: `0.2.0rc2` (tag `v0.2.0-rc.2`), release candidate.**
-This is **not** a pilot release. `v0.2.0-pilot-ready` is deliberately not
-tagged: it stays blocked until a gstack `/cso` security audit has been assessed
-against the release commit. The full CI workflow ran green on hosted Linux for
-this tag.
+**Release status: `0.2.0` (tag `v0.2.0`), first public release.**
+The full CI workflow runs green on hosted Linux, and the wheel and the sdist
+ship with the release. The gstack `/cso` security audit is still unassessed:
+the workflow job fails closed until an `ANTHROPIC_API_KEY` secret exists, so no
+`/cso` result is claimed.
 Report vulnerabilities through [SECURITY.md](SECURITY.md).
 
 ---

@@ -3,12 +3,12 @@
 COBOL X-Ray parses fixed-format IBM Enterprise COBOL, replays it through a
 deterministic interpreter and emits a Spring Boot Java project whose generated
 JUnit suites must execute green before an evidence pack counts. Changes are
-welcome, but the project is a **release candidate** (`0.2.0rc2`) and its
+welcome, but the project is at **0.2.0** and its
 guarantees are the product, so a patch that broadens COBOL coverage by weakening
 one of them will be declined.
 
-No CI run has been recorded on a hosted runner yet. Run the checks below
-locally and paste the commands and counts into your change description.
+Hosted CI runs the full suite on Python 3.11–3.13. Run the checks below locally
+and paste the commands and counts into your change description.
 
 ## What must stay true
 
