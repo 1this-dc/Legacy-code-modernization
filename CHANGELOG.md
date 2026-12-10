@@ -98,6 +98,10 @@ tests for the MCP guard, the audit trail and the API caps below.
 
 ### Fixed
 
+- A Windows checkout rewrote the loans parity CSV to CRLF, so its recorded
+  SHA-256 matched locally but not on the hosted Linux runner. The fixture tree is
+  now marked `-text` and the loans manifest records the stored bytes, so every
+  platform hashes the same file.
 - GnuCOBOL rejected the commercial copybooks' level-05 `USING` parameters
   (`not level 01 or 77`); every parameter is now a standard level-01 item.
 - README and scorecard corrections: the release tag is stated next to the PEP 440
