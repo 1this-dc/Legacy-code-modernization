@@ -13,7 +13,8 @@ the Java output after the original COBOL tree is gone.
 The full CI workflow runs green on hosted Linux, and the wheel and the sdist
 ship with the release. The gstack `/cso` security audit is still unassessed:
 the workflow job fails closed until an `ANTHROPIC_API_KEY` secret exists, so no
-`/cso` result is claimed.
+`/cso` result is claimed. A local DeepSeek sweep and its triage are in
+[docs/SECURITY_AUDIT_2026-12-10.md](docs/SECURITY_AUDIT_2026-12-10.md).
 Report vulnerabilities through [SECURITY.md](SECURITY.md).
 
 ---

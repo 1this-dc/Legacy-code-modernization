@@ -80,7 +80,7 @@ Latest artifacts: `build/e2e-maven.log`, the Maven-mode pack in `build/snap/`, t
 
 ## Recommended upgrades
 
-**Release verdict:** the `0.2.0` release is technically credible: the build, test and signature claims are measured rather than asserted. It is not a pilot release. Pilot tagging stays blocked until `/cso` is assessed and triaged; the hosted workflow is green.
+**Release verdict:** the `0.2.0` release is technically credible: the build, test and signature claims are measured rather than asserted. A local DeepSeek sweep of the security surface on 10 Dec 2026 raised 9 High and 15 Medium claims; all 24 were triaged to false positives, and the record is `docs/SECURITY_AUDIT_2026-12-10.md`. Independent `/cso` assessment is still outstanding: the hosted job fails closed without the repository secret, so no audit result is claimed.
 
 | Priority | Upgrade | Why it matters | Effort |
 |---|---|---|---|
@@ -101,6 +101,7 @@ The deterministic no-LLM path, explicit `RoundingMode` on every receiver, hand-a
 - **v0.2.0-rc.1 (tag at `2230b53`):** release candidate only. Maven and JUnit gates green, browser E2E 18 assertions with 0 failures, hashed lock and SBOM, signed snapshots. No pilot claim.
 - **v0.2.0-rc.2 / `0.2.0rc2` (8 Dec 2026):** the rc.1 candidate plus NOTICE packaging, a PEP 440 pre-release version, `xray --version`, MCP HTTP authentication, the JSONL audit trail with `xray audit prune`, capped and paged list endpoints, 324 passing tests and a rebuilt wheel and sdist. No hosted CI or CSO evidence at that date; the hosted run followed on 10 Dec 2026.
 - **v0.2.0 (10 Dec 2026):** first public release. Same code as `v0.2.0-rc.2` plus the fixture portability fix; hosted CI green on Python 3.11–3.13 (328 passed, 5 skipped); wheel and sdist attached to the release. `/cso` still unassessed.
+- **Local sweep (10 Dec 2026):** `deepseek-r1:8b` reviewed 32 windows over the 12 security-relevant files. 9 High and 15 Medium claims, 0 confirmed after triage; no code change, so `0.2.0` keeps its artifacts.
 - **v0.2.0-pilot-ready is blocked.** Recreate it only after (1) the full workflow runs green on a hosted Linux runner and (2) a `/cso` audit against the release commit completes with findings triaged. The earlier `-pilot-ready` tag was deleted for exactly this reason; do not recreate it early.
 - **v0.3.0 (production-candidate):** estate corpus, MCP authentication, SEC-03/SEC-09 audit and retention controls, API caps, signed artifacts.
 - **Estate proof (partially delivered):** the commercial-loan corpus covers `CALL` across five programs; DB2 and file I/O paths are still required before any claim beyond the shipped fixtures.
@@ -122,6 +123,7 @@ Re-checked against `HEAD` after the 8 Dec security pass (MCP authentication, the
 | # | Blocker | Evidence | Action |
 |---|---|---|---|
 | ✅ | **Hosted CI — resolved 10 Dec 2026** | Three Ubuntu jobs at `ca9bb91` (Python 3.11, 3.12, 3.13) passed: 328 passed / 5 skipped, Maven 10/10, JUnit 26/26, Tier B `cases=12 fields=26` on GnuCOBOL 3.2.0, wheel and sdist install smoke, browser E2E. The `v0.2.0-rc.2` pre-release carries both artifacts. | None. The `CSO static security audit` job still fails closed until `ANTHROPIC_API_KEY` is set. |
+| ⚠️ | **Local security sweep — 10 Dec 2026** | `deepseek-r1:8b` reviewed 32 windows over 12 security files and raised 9 High and 15 Medium claims. Manual triage confirmed none: each High cites a guard the cited function already has. Record: `docs/SECURITY_AUDIT_2026-12-10.md`. | Screening only. `/cso` remains unassessed until `ANTHROPIC_API_KEY` exists. |
 | ✅ | **License — resolved 5 Dec 2026** | `LICENSE` (Apache-2.0, 11,358 bytes) and `NOTICE` are in the tree; `pyproject.toml` sets `license = "Apache-2.0"` and `license-files = ["LICENSE", "NOTICE"]`. The wheel ships `dist-info/licenses/LICENSE` and `dist-info/licenses/NOTICE`, the sdist carries both at its root, and the metadata reports `License-Expression: Apache-2.0`, `Author: Robert Hoffmann` and `Version: 0.2.0rc2`. | None. Keep `license-files` in sync if the license ever changes. |
 | ✅ | **Version — resolved 5 Dec 2026** | `pyproject.toml`, `pipeline.VERSION`, `snapshot.VERSION` and the SBOM root all say `0.2.0rc2`; a guard test keeps them equal. The built wheel reports `Version: 0.2.0rc2`, so `0.2.0` stays unburned. The annotated `v0.2.0-rc.1` tag still marks the earlier candidate at `2230b53`. | Tag `v0.2.0-rc.2` at the release commit; `0.2.0` is reserved for the final publication. |
 | ✅ | **Distribution — rebuilt 5 Dec 2026** | `dist/` now holds `cobol_xray-0.2.0rc2-py3-none-any.whl` and `cobol_xray-0.2.0rc2.tar.gz`, both built from `HEAD` with `python -m build`. Each installs into a clean venv with the pinned runtime dependencies and reports `xray 0.2.0rc2`. | Attach both to the release; rebuild whenever `HEAD` moves. |
