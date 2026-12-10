@@ -11,8 +11,9 @@ the Java output after the original COBOL tree is gone.
 
 **Release status: `0.2.0rc2` (tag `v0.2.0-rc.2`), release candidate.**
 This is **not** a pilot release. `v0.2.0-pilot-ready` is deliberately not
-tagged: it stays blocked until the full CI workflow has run green on Linux and
-a gstack `/cso` security audit has been assessed against the release commit.
+tagged: it stays blocked until a gstack `/cso` security audit has been assessed
+against the release commit. The full CI workflow ran green on hosted Linux for
+this tag.
 Report vulnerabilities through [SECURITY.md](SECURITY.md).
 
 ---
@@ -273,7 +274,7 @@ gate loudly instead of being downloaded mid-run.
 - **The corpus is small.** The shipped fixture is three CardDemo programs; a
   second in-repo loans corpus exercises `CALL`. Neither is estate-scale
   evidence. The Tier B oracle has run locally on GnuCOBOL 3.3-dev for Windows
-  and is wired into CI, but has not yet executed on a hosted Linux runner.
+  and in hosted CI on GnuCOBOL 3.2.0 (`cases=12 fields=26`).
 - **Authentication is opt-in for the dashboard, mandatory for MCP HTTP.**
   Bearer auth covers `/api/*` when `--token` is set; the MCP HTTP transport
   refuses to start without `--token`. List endpoints are capped at 500 rows per
@@ -282,9 +283,11 @@ gate loudly instead of being downloaded mid-run.
 - **Host-limited test skips.** Nine tests need symlink privileges that the
   current Windows policy denies; they are skipped, not passed. The browser
   suites require Playwright Chromium.
-- **CI is defined but has not run on a hosted runner.** The repository has no
-  remote. The workflow and every one of its commands were exercised locally,
-  but the first Linux run and the `/cso` audit are still pending.
+- **Hosted CI is green; `/cso` is still pending.** Three Ubuntu jobs (Python
+  3.11, 3.12 and 3.13) passed at `ca9bb91`: 328 tests passed, 5 skipped, plus the
+  Maven gate, the JUnit gate, Tier B, the installed-wheel smoke and the browser
+  suite. The `CSO static security audit` job fails closed until an
+  `ANTHROPIC_API_KEY` repository secret exists.
 
 ---
 

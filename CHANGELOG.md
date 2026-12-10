@@ -7,7 +7,8 @@ All notable changes to COBOL X-Ray are recorded here. The format follows
 
 The project is a **release candidate**. `0.2.0` is reserved for the final
 publication, and `v0.2.0-pilot-ready` is deliberately not tagged: pilot status
-requires a hosted Linux CI run and an assessed `/cso` security audit. Each
+requires an assessed `/cso` security audit; the hosted Linux CI run passed on
+10 Dec 2026. Each
 version heading links to the commit range on GitHub.
 
 ## [0.2.0rc2] - 2026-12-08
@@ -18,8 +19,8 @@ Maven and JUnit runs at **10/10** (CardDemo) and **26/26** (commercial loan);
 Tier B **12 cases / 26 fields**; browser E2E **18 assertions, 0 failures**. The
 nine skips are symlink-privilege tests that Windows policy denies. The first
 candidate pass on 5 Dec measured 263 passed and 9 skipped; the difference is new
-tests for the MCP guard, the audit trail and the API caps below.
-
+tests for the MCP guard, the audit trail and the API caps below. The hosted
+Linux run on 10 Dec 2026 measured **328 passed and 5 skipped** at `ca9bb91`.
 ### Added
 
 - Bearer authentication for the MCP `streamable-http` transport. Its tools write
