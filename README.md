@@ -11,9 +11,9 @@ the Java output after the original COBOL tree is gone.
 
 **Release status: `0.2.0` (tag `v0.2.0`), first public release.**
 The full CI workflow runs green on hosted Linux, and the wheel and the sdist
-ship with the release. The gstack `/cso` security audit is still unassessed:
-the workflow job fails closed until an `ANTHROPIC_API_KEY` secret exists, so no
-`/cso` result is claimed. A local DeepSeek sweep and its triage are in
+ship with the release. The gstack `/cso` audit runs in CI when the
+`ANTHROPIC_API_KEY` secret exists; without it the job is skipped, not passed,
+so no `/cso` result is claimed. A local DeepSeek sweep and its triage are in
 [docs/SECURITY_AUDIT_2026-12-10.md](docs/SECURITY_AUDIT_2026-12-10.md).
 Report vulnerabilities through [SECURITY.md](SECURITY.md).
 
@@ -284,11 +284,12 @@ gate loudly instead of being downloaded mid-run.
 - **Host-limited test skips.** Nine tests need symlink privileges that the
   current Windows policy denies; they are skipped, not passed. The browser
   suites require Playwright Chromium.
-- **Hosted CI is green; `/cso` is still pending.** Three Ubuntu jobs (Python
+- **Hosted CI is green; `/cso` is optional.** Three Ubuntu jobs (Python
   3.11, 3.12 and 3.13) passed at `ca9bb91`: 328 tests passed, 5 skipped, plus the
   Maven gate, the JUnit gate, Tier B, the installed-wheel smoke and the browser
-  suite. The `CSO static security audit` job fails closed until an
-  `ANTHROPIC_API_KEY` repository secret exists.
+  suite. The `CSO static security audit` job runs when an `ANTHROPIC_API_KEY`
+  repository secret exists; without the secret it is skipped, and no `/cso`
+  result is claimed.
 
 ---
 
@@ -307,10 +308,12 @@ xray serve --snapshot build/snap --java build/java --port 8017 &
 XRAY_BROWSER=chromium XRAY_BASE_URL=http://127.0.0.1:8017 python scripts/e2e_browser.py
 ```
 
-Last recorded local run (8 Dec 2026): **319 passed, 9 skipped** on the Python
+Last recorded local run (9 Dec 2026): **324 passed, 9 skipped** on the Python
 suite (JDK 21 + GnuCOBOL 3.3-dev), **10/10** CardDemo and **26/26**
 commercial-loan vectors in both Maven and JUnit engines, and **18 browser
-assertions** (17 checks plus one informational note, 0 failures).
+assertions** (17 checks plus one informational note, 0 failures). The hosted
+Linux run on 10 Dec 2026 measured **328 passed and 5 skipped** on Python
+3.11, 3.12 and 3.13.
 
 ---
 

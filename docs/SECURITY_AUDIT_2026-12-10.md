@@ -1,9 +1,9 @@
 # Local security sweep, 10 Dec 2026
 
 The hosted `/cso` job needs an `ANTHROPIC_API_KEY` secret that this repository
-does not have, so it fails closed. To get an independent read on the code
-without that key, the security surface was reviewed by a local DeepSeek model
-on the machine that built the release.
+does not have, so CI skips it. To get an independent read on the code without
+that key, the security surface was reviewed by a local DeepSeek model on the
+machine that built the release.
 
 This is **screening, not an audit**. It is recorded so a reviewer can see what
 was checked and how each claim was resolved. It does not replace `/cso`.
@@ -71,8 +71,9 @@ control, so it is not a remote issue. It is not fixed in `0.2.0`.
 - No confirmed Critical, High or Medium finding. No code change was made and no
   `0.2.1` was cut.
 - `0.2.0` remains the release, with the same artifacts and hashes.
-- Hosted `/cso` is still unassessed. Add `ANTHROPIC_API_KEY` under
-  Settings → Secrets and variables → Actions to run it.
+- Hosted `/cso` is still unassessed. The CI job is skipped while the secret is
+  absent; add `ANTHROPIC_API_KEY` under Settings → Secrets and variables →
+  Actions to run it.
 
 ## Reproduce
 

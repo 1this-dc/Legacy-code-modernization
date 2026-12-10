@@ -6,10 +6,21 @@ All notable changes to COBOL X-Ray are recorded here. The format follows
 (`0.2.0rc2`) and tags use the hyphenated form (`v0.2.0-rc.2`).
 
 The project is at **0.2.0**. The hosted Linux CI run passed on 10 Dec 2026 and
-both artifacts ship with the release. The gstack `/cso` audit is still
-unassessed: the workflow job fails closed until `ANTHROPIC_API_KEY` exists, so no
-`/cso` result is claimed. Each version heading links to the commit range on
-GitHub.
+both artifacts ship with the release. The gstack `/cso` audit runs in CI when
+the `ANTHROPIC_API_KEY` secret exists; without it the job is skipped, not
+failed, so no `/cso` result is claimed. Each version heading links to the commit
+range on GitHub.
+
+## [Unreleased]
+
+### Changed
+
+- The CSO audit job now checks for the audit credential in a separate job and
+  is **skipped** when `ANTHROPIC_API_KEY` is absent, with a job summary that
+  says the audit did not run. The job still fails closed when the credential is
+  present but the report is missing, unfinished or unassessed, or contains a
+  supported High or Critical finding. Before this change, every run was red on
+  any repository without the secret, including the `v0.2.0` tag.
 
 ## [0.2.0] - 2026-12-10
 
@@ -174,6 +185,7 @@ Tagged `v0.1.0-pilot-baseline` at `e812465`. The pinned supply-chain baseline
 that predates the scored audit. It is not a release and, per `SECURITY.md`, is
 not a supported version.
 
+[Unreleased]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0-rc.2...v0.2.0
 [0.2.0rc2]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0-rc.1...v0.2.0-rc.2
 [0.2.0rc1]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.1.0-pilot-baseline...v0.2.0-rc.1
