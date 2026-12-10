@@ -37,6 +37,12 @@ dev = [
 ]
 mcp = ["mcp==1.30.0"]
 
+[project.urls]
+Homepage = "https://github.com/1this-dc/Legacy-code-modernization"
+Repository = "https://github.com/1this-dc/Legacy-code-modernization"
+Issues = "https://github.com/1this-dc/Legacy-code-modernization/issues"
+Changelog = "https://github.com/1this-dc/Legacy-code-modernization/blob/main/CHANGELOG.md"
+
 [project.scripts]
 xray = "xray.cli:main"
 xray-mcp = "xray.mcp.__main__:main"

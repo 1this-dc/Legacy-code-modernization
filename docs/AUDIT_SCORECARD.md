@@ -38,7 +38,7 @@ The 9 skips are all symlink-privilege tests (`tests/security/test_sec08_paths.py
 | **Java Emitter** | D | **B+** | The emitted project now resolves real Spring Boot and JUnit dependencies and both suites execute green under Surefire (`mvn -o test`, 10/10). It is still not a bootable application, and `CALL`, file I/O and DB2 targets remain bounded. |
 | **Packaging** | D | **A−** | Wheel contains package data, both console scripts and runtime dependencies; a fresh venv can analyze, generate, emit, verify and serve. The lock is hashed and an SBOM ships. The minus is no signed wheel or container provenance. |
 | **Spec Fidelity** | D | **B+** | Evidence pack, canonical hash, `no-store`, signed snapshots and evidence, `/api/evidence`, `/api/dead`, `/api/rules`, a dashboard that reads JUnit from signed evidence, and a browser-tested 401 → token → 200 flow. MCP authentication and audit events remain open. |
-| **Repo Hygiene** | F | **B** | Committed baseline, `v0.2.0-rc.1`, a root README, ignore rules and a full CI workflow. The workflow has never run on a hosted runner because the repo has no remote, and the CSO audit is still unassessed. |
+| **Repo Hygiene** | F | **B** | Committed baseline, `v0.2.0-rc.1`, a root README, ignore rules and a full CI workflow. The workflow has not yet run on a hosted runner: the repository exists on GitHub but no hosted run has reported, and the CSO audit is unassessed. |
 
 **Overall:** the engine is a verifiable release candidate. Parity is exercised twice — by the Python interpreter and by a real offline Maven build of both generated suites — and the snapshot replays without the COBOL tree. The weakest link is no longer runtime correctness but **operational release evidence**: the first hosted Linux CI run and an assessed `/cso` audit. Until both exist, `v0.2.0-pilot-ready` must stay untagged.
 
@@ -55,7 +55,7 @@ The 9 skips are all symlink-privilege tests (`tests/security/test_sec08_paths.py
 
 ## Remaining limitations
 
-1. **The workflow has never run on a hosted runner.** The repository has no remote. Every command was exercised locally on Windows, but the first Linux CI run is still pending and is a pilot gate.
+1. **The workflow has never run on a hosted runner.** The repository now exists at `github.com/1this-dc/Legacy-code-modernization`, but no hosted run has reported yet. Every command was exercised locally on Windows; the first Linux CI run is the pilot gate.
 2. **CSO is not assessed.** The gstack `/cso` launcher could not be built on this host (no Visual Studio 2022 Build Tools), and current gstack HEAD no longer ships it. Run the audit on a Linux runner against the release commit before tagging `-pilot-ready`.
 3. **The Java output is not a bootable Spring Boot application.** It compiles and tests against real dependencies, but it emits service classes and a Maven project, not `@SpringBootApplication`, controllers or runtime wiring.
 4. **The Maven repository must be seeded online once.** The gate itself never downloads, but an air-gapped host needs a pre-populated `build/tools/m2` (or `XRAY_MAVEN_REPO`).
@@ -120,14 +120,14 @@ Re-checked against `HEAD` after the 8 Dec security pass (MCP authentication, the
 
 | # | Blocker | Evidence | Action |
 |---|---|---|---|
-| 1 | **The workflow has still never run** | `git remote -v` is empty; every number in this scorecard is a local Windows run. Tier B has only ever executed on GnuCOBOL 3.3-dev for Windows. | Add a remote, push, and see both jobs (`verify` across Python 3.11–3.13, and `CSO static security audit`) green before tagging. This is also the first true Linux execution of the corpus and the `cobc` oracle. |
+| 1 | **The workflow has still never run** | The remote is configured but no hosted run has reported; every number in this scorecard is a local Windows run. Tier B has only ever executed on GnuCOBOL 3.3-dev for Windows. | Push `main`, then see both jobs (`verify` across Python 3.11–3.13, and `CSO static security audit`) green before tagging. This is also the first true Linux execution of the corpus and the `cobc` oracle. |
 | ✅ | **License — resolved 5 Dec 2026** | `LICENSE` (Apache-2.0, 11,358 bytes) and `NOTICE` are in the tree; `pyproject.toml` sets `license = "Apache-2.0"` and `license-files = ["LICENSE", "NOTICE"]`. The wheel ships `dist-info/licenses/LICENSE` and `dist-info/licenses/NOTICE`, the sdist carries both at its root, and the metadata reports `License-Expression: Apache-2.0`, `Author: Robert Hoffmann` and `Version: 0.2.0rc2`. | None. Keep `license-files` in sync if the license ever changes. |
 | ✅ | **Version — resolved 5 Dec 2026** | `pyproject.toml`, `pipeline.VERSION`, `snapshot.VERSION` and the SBOM root all say `0.2.0rc2`; a guard test keeps them equal. The built wheel reports `Version: 0.2.0rc2`, so `0.2.0` stays unburned. The annotated `v0.2.0-rc.1` tag still marks the earlier candidate at `2230b53`. | Tag `v0.2.0-rc.2` at the release commit; `0.2.0` is reserved for the final publication. |
 | ✅ | **Distribution — rebuilt 5 Dec 2026** | `dist/` now holds `cobol_xray-0.2.0rc2-py3-none-any.whl` and `cobol_xray-0.2.0rc2.tar.gz`, both built from `HEAD` with `python -m build`. Each installs into a clean venv with the pinned runtime dependencies and reports `xray 0.2.0rc2`. | Attach both to the release; rebuild whenever `HEAD` moves. |
 
 ### Recommended before shipping
 
-- **Package URLs are still missing.** `readme`, classifiers and authors now ship, but with no remote there is no homepage or issue tracker to publish; add `[project.urls]` once the repository exists.
+- **Package URLs are now published.** `[project.urls]` points at `github.com/1this-dc/Legacy-code-modernization` (homepage, repository, issues, changelog); rebuild the wheel so the metadata carries them.
 - **`xray --version` now reports the installed distribution** (with a `0.0.0+unknown` fallback for a bare source checkout), covered by `tests/cli/test_version.py`.
 - **CI now declares Python 3.11, 3.12 and 3.13.** The matrix is in `ci.yml` but has not run; `requires-python = ">=3.11"` stays an untested claim until the first hosted run.
 - **The wheel and the sdist are both built and smoke-installed in CI**, so the sdist is no longer untested.

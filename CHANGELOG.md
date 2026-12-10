@@ -7,8 +7,8 @@ All notable changes to COBOL X-Ray are recorded here. The format follows
 
 The project is a **release candidate**. `0.2.0` is reserved for the final
 publication, and `v0.2.0-pilot-ready` is deliberately not tagged: pilot status
-requires a hosted Linux CI run and an assessed `/cso` security audit. Version
-headings carry no compare links because the repository has no remote yet.
+requires a hosted Linux CI run and an assessed `/cso` security audit. Each
+version heading links to the commit range on GitHub.
 
 ## [0.2.0rc2] - 2026-12-08
 
@@ -148,3 +148,7 @@ and no hosted CI or `/cso` evidence.
 Tagged `v0.1.0-pilot-baseline` at `e812465`. The pinned supply-chain baseline
 that predates the scored audit. It is not a release and, per `SECURITY.md`, is
 not a supported version.
+
+[0.2.0rc2]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0-rc.1...v0.2.0-rc.2
+[0.2.0rc1]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.1.0-pilot-baseline...v0.2.0-rc.1
+[0.1.0-pilot-baseline]: https://github.com/1this-dc/Legacy-code-modernization/releases/tag/v0.1.0-pilot-baseline
