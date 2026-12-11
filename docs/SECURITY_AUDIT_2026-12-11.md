@@ -44,24 +44,29 @@ per window rather than a sign of real coverage.
 
 ## High and Medium claims
 
-The 38 remaining claims fall into four groups.
+The 38 remaining claims fall into three groups: 7 operator-only paths, 17 that
+cite a guard the cited function already has, and 14 that describe no
+vulnerability.
 
-- **Operator-only paths (21).** The snapshot directory, `--out`, the signing
-  key, the audit log, the MCP output directory and the copybook directories are
+- **Operator-only paths (7).** The snapshot directory, `--out`, the signing
+  key, the audit log, the copybook directories and the signature file are
   arguments the operator types, not values from a request or a COBOL file. A
   hostile COBOL tree cannot set them.
-- **Already guarded (12).** `module_path`, the transaction log, the program
-  endpoint, the signature sidecar and the archive members are resolved through
-  `resolve_within`, `safe_component` or `resolve_input`; the cited lines call
-  those helpers or sit next to them. The earlier sweep checked the same sites.
-- **Not a vulnerability (4).** `json.loads` on the gateway response, the
-  packaged JSON Schema and the evidence pack; CSV bytes read with no object
-  construction; and a claimed temp-file write in `mcp/auth.py` where lines 12-30
-  are imports and constants and no temp file exists.
-- **Bounded or inventory-only (1).** SQL text, `CALL` targets and `PROGRAM-ID`
-  values are recorded in the graph and emitted as names; nothing executes them.
-  Tokenization runs per 65-column line, so the claimed regex blow-up has no
-  unbounded input.
+- **Already guarded (17).** `module_path`, the transaction log, the program
+  endpoint, the output directory, the signature sidecar and the archive members
+  are resolved through `resolve_within`, `safe_component` or `resolve_input`;
+  the cited lines call those helpers or sit next to them. The earlier sweep
+  checked the same sites.
+- **Not a vulnerability (14).** `json.loads` on the gateway response, the
+  packaged JSON Schema, the evidence pack and the pipeline columns; CSV bytes
+  read with no object construction; and a claimed temp-file write in
+  `mcp/auth.py` where lines 12-30 are imports and constants. SQL text, `CALL`
+  targets and `PROGRAM-ID` values are recorded in the graph and emitted as
+  names; nothing executes them. Tokenization runs per 65-column line, so the
+  claimed regex blow-up has no unbounded input. The remaining claims cite an
+  error message that only quotes source text, a host-name extraction with no
+  sink, and a packaged schema file that needs write access to the installed
+  package.
 
 The three Medium claims were the audit log path (operator), `module_path`
 (guarded) and a JSON parse in `txnlog.py` that does not exist. None is open.
