@@ -10,6 +10,7 @@ from pathlib import Path
 
 from xray.cobol.parser import parse_program
 from xray.codegen.java_emitter import emit_service
+from xray.codegen.naming import equivalence_class, program_prefix
 from xray.codegen.maven_gate import find_maven, find_maven_repo, run_maven_project
 from xray.graph.build import build_graph
 from xray.graph.rules import extract_rules
@@ -32,7 +33,7 @@ from xray.snapshot_schema import (
     validate_snapshot,
 )
 
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 
 _GATE_FIELDS = (
     "mode",
@@ -98,6 +99,17 @@ def _parity_cases(root: Path):
 def _read_snapshot(path: Path, signing_key: str | Path | SigningKey | None = None) -> dict:
     """Read a snapshot through the signed, schema-checked loader."""
     return load_snapshot_document(Path(path), signing_key=signing_key)
+
+
+def _snapshot_dir(path: Path) -> Path:
+    """Return the directory that owns a snapshot's sidecars.
+
+    The loader accepts either the directory or the ``snapshot.json`` file; the
+    writers always need the directory. Keeping the normalisation here means
+    ``generate`` and ``harness verify`` behave the same for both forms.
+    """
+    path = Path(path)
+    return path.parent if path.is_file() else path
 
 
 def _embedded_ir(snapshot: dict) -> dict[str, object]:
@@ -290,6 +302,17 @@ def harness_emit(
                 "tier-a",
             )
         )
+    prefixes: dict[str, str] = {}
+    for program in by_program:
+        prefix = program_prefix(program)
+        other = prefixes.get(prefix)
+        if other is not None:
+            raise RuntimeError(
+                f"COBOL programs {other} and {program} map to the same Java class "
+                f"prefix {prefix}; rename one before emitting"
+            )
+        prefixes[prefix] = program
+
     written: list[Path] = []
     for program, program_cases in sorted(by_program.items()):
         written.extend(emit_junit(program, program_cases, out))
@@ -311,18 +334,32 @@ def generate(
         str(case.get("program", "")).upper()
         for case in snapshot.get("equivalence", {}).get("cases", [])
     }
-    for entry in snapshot["programs"]:
-        # A called subprogram may carry no extracted rule of its own while
-        # still owning equivalence vectors that a generated test invokes.
-        if not entry["rules"] and entry["name"] not in case_programs:
-            continue
+    # A called subprogram may carry no extracted rule of its own while still
+    # owning equivalence vectors that a generated test invokes.
+    entries = [
+        entry
+        for entry in snapshot["programs"]
+        if entry["rules"] or entry["name"] in case_programs
+    ]
+    prefixes: dict[str, str] = {}
+    for entry in entries:
+        prefix = program_prefix(entry["name"])
+        other = prefixes.get(prefix)
+        if other is not None:
+            raise RuntimeError(
+                f"COBOL programs {other} and {entry['name']} map to the same Java "
+                f"class prefix {prefix}; rename one before generating"
+            )
+        prefixes[prefix] = entry["name"]
+
+    for entry in entries:
         ir = programs[entry["name"]]
         bundle = emit_service(ir, extract_rules(ir), out, gateway=gateway)
         for path in bundle.classes:
             if path not in written:
                 written.append(path)
     write_evidence(
-        snapshot_path,
+        _snapshot_dir(snapshot_path),
         build_evidence(None, snapshot, java_dir=out),
         signing_key=signing_key,
     )
@@ -339,9 +376,23 @@ def _apply_vector_counts(snapshot: dict, data: dict) -> dict:
         expected_counts[program] = expected_counts.get(program, 0) + len(case.get("expected") or {})
     expected_tests = sum(expected_counts.values())
 
-    executed = sorted(
-        name.rsplit(".", 1)[-1].removesuffix("EquivalenceTest") for name in data.get("suites", [])
+    prefix_to_program: dict[str, str] = {}
+    problems: list[str] = []
+    for program in expected:
+        prefix = program_prefix(program)
+        other = prefix_to_program.get(prefix)
+        if other is not None:
+            problems.append(
+                f"programs {other} and {program} share Java class prefix {prefix}"
+            )
+            continue
+        prefix_to_program[prefix] = program
+
+    executed_prefixes = sorted(
+        name.rsplit(".", 1)[-1].removesuffix("EquivalenceTest")
+        for name in data.get("suites", [])
     )
+    executed = [prefix_to_program.get(prefix, prefix) for prefix in executed_prefixes]
     data["programs_expected"] = expected
     data["programs_executed"] = executed
     data["expected_tests"] = expected_tests
@@ -349,7 +400,7 @@ def _apply_vector_counts(snapshot: dict, data: dict) -> dict:
     suite_results = data.get("suite_results") or {}
     vector_counts = {}
     for program in expected:
-        suite = suite_results.get(f"{program}EquivalenceTest", {})
+        suite = suite_results.get(equivalence_class(program), {})
         vector_counts[program] = {
             "expected": expected_counts[program],
             "executed": int(suite.get("tests", 0)),
@@ -357,7 +408,6 @@ def _apply_vector_counts(snapshot: dict, data: dict) -> dict:
         }
     data["vector_counts"] = vector_counts
 
-    problems: list[str] = []
     missing = [name for name in expected if name not in executed]
     if missing:
         problems.append(f"no executed suite for {', '.join(missing)}")
@@ -389,10 +439,11 @@ def _record_gate(
     _apply_vector_counts(snapshot, data)
     payload = json.dumps(_gate_document(data), indent=2, sort_keys=True,
                          ensure_ascii=False) + "\n"
-    write_bytes_within(snapshot_path, "junit.json", payload.encode("utf-8"),
+    root = _snapshot_dir(snapshot_path)
+    write_bytes_within(root, "junit.json", payload.encode("utf-8"),
                        label="junit telemetry")
     write_evidence(
-        snapshot_path,
+        root,
         build_evidence(None, snapshot, java_dir=java_dir, junit=data),
         signing_key=signing_key,
     )

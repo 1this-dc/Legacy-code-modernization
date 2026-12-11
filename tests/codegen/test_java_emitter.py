@@ -4,6 +4,7 @@ from xray.codegen.java_emitter import emit_service
 from xray.cobol.parser import parse_program
 from xray.graph.rules import extract_rules
 from xray.ir.lower import lower_program
+from xray.ir.model import IrProgram
 
 FX = Path(__file__).resolve().parents[2] / "fixtures/carddemo"
 
@@ -43,3 +44,19 @@ def test_pom_targets_java_21_and_junit5(tmp_path):
     pom = (root / "pom.xml").read_text()
     assert "<maven.compiler.release>21</maven.compiler.release>" in pom
     assert "junit-jupiter" in pom
+
+
+def test_hyphenated_program_gets_a_valid_java_class(tmp_path):
+    program = IrProgram(
+        name="MY-PROG",
+        globals={},
+        paragraphs={"MAIN": []},
+        entry="MAIN",
+        file="MY-PROG.cbl",
+    )
+    bundle = emit_service(program, [], tmp_path)
+
+    assert "MY_PROGService.java" in {path.name for path in bundle.classes}
+    source = (tmp_path / "src/main/java/com/acme/modernized/MY_PROGService.java").read_text()
+    assert "public class MY_PROGService" in source
+    assert "MY-PROGService" not in source

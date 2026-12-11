@@ -106,7 +106,26 @@ def compile_java(files: list[Path], workdir: Path | None = None) -> CompileRepor
         classes = root / "classes"
         classes.mkdir()
         command = [javac, "-encoding", "UTF-8", "-d", str(classes), str(stub), *map(str, paths)]
-        completed = subprocess.run(command, capture_output=True, text=True)
+        try:
+            completed = subprocess.run(
+                command, capture_output=True, text=True, timeout=120
+            )
+        except subprocess.TimeoutExpired:
+            return CompileReport(
+                mode="javac",
+                ok=False,
+                files=paths,
+                output="javac timed out after 120s",
+                detail="javac timed out after 120s",
+            )
+        except OSError as exc:
+            return CompileReport(
+                mode="javac",
+                ok=False,
+                files=paths,
+                output=str(exc),
+                detail="javac could not be started",
+            )
         output = (completed.stdout or "") + (completed.stderr or "")
         return CompileReport(
             mode="javac",

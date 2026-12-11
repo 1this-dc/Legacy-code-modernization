@@ -6,6 +6,9 @@ from pathlib import Path
 
 import pytest
 
+from xray.cobol.ast_nodes import Paragraph, Program
+from xray.ir.model import IrInstr, IrProgram
+from xray.mcp.metrics import analyse
 from xray.mcp.service import analyze_module
 
 CARD = "fixtures/carddemo/cobol"
@@ -62,3 +65,67 @@ def test_analysis_of_same_program_in_different_locations_is_byte_stable(repo_roo
     b = analyze_module(repo_root, f"{CARD}/CBACT04C.cbl")
 
     assert a.model_dump() == b.model_dump()
+
+
+def test_evaluate_branches_are_counted_in_complexity() -> None:
+    program = IrProgram(
+        name="T",
+        globals={},
+        paragraphs={
+            "MAIN": [
+                IrInstr(
+                    "EVALUATE",
+                    1,
+                    {
+                        "subject": ("var", "X"),
+                        "whens": [
+                            {
+                                "test": ("num", 1),
+                                "body": [
+                                    IrInstr("COMPUTE", 2, {"target": "Y", "expr": ("num", 1)})
+                                ],
+                            },
+                            {"test": None, "body": []},
+                        ],
+                    },
+                )
+            ]
+        },
+        entry="MAIN",
+    )
+    ast = Program(name="T", paragraphs=[Paragraph("MAIN", [], 1)])
+
+    complexity, _ = analyse(ast, program)
+
+    assert complexity.statements == 2
+    assert complexity.cyclomatic_total == 2
+    assert complexity.max_nesting_depth == 1
+
+
+def test_fall_through_and_perform_thru_are_reachable() -> None:
+    program = IrProgram(
+        name="T",
+        globals={},
+        paragraphs={
+            "MAIN": [
+                IrInstr("PERFORM", 1, {"target": "A", "thru": "C"}),
+                IrInstr("HALT", 2, {}),
+            ],
+            "A": [IrInstr("MOVE", 3, {})],
+            "B": [IrInstr("MOVE", 4, {})],
+            "C": [IrInstr("MOVE", 5, {})],
+            "D": [IrInstr("MOVE", 6, {})],
+        },
+        entry="MAIN",
+    )
+    ast = Program(
+        name="T",
+        paragraphs=[
+            Paragraph(name, [], index)
+            for index, name in enumerate(["MAIN", "A", "B", "C", "D"], 1)
+        ],
+    )
+
+    _, dead = analyse(ast, program)
+
+    assert dead.paragraphs == ["D"]

@@ -166,6 +166,8 @@ def write_evidence(
     signing_key: str | Path | SigningKey | None = None,
 ) -> Path:
     snapshot_dir = Path(snapshot_dir)
+    if snapshot_dir.is_file():
+        snapshot_dir = snapshot_dir.parent
     key = load_signing_key(signing_key)
     payload = json.dumps(
         scrub(evidence), indent=2, sort_keys=True, ensure_ascii=False

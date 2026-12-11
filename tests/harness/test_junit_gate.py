@@ -52,6 +52,14 @@ def test_gate_executes_both_equivalence_suites(tmp_path):
     assert evidence["java"]["junit"]["failures"] == 0
 
 
+def test_gate_accepts_the_snapshot_json_file(tmp_path):
+    snapshot, java, tests = _build(tmp_path)
+    report = pipeline.junit_gate(snapshot / "snapshot.json", java, tests, jar=JAR)
+
+    assert report["ok"] is True, report["detail"]
+    assert (snapshot / "junit.json").exists()
+
+
 def test_gate_fails_when_one_expected_value_drifts(tmp_path):
     snapshot, java, tests = _build(tmp_path)
     target = next(tests.rglob("CBTRN02CEquivalenceTest.java"))

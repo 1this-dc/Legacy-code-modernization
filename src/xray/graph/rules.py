@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 
-from xray.ir.model import IrInstr, IrProgram, IrVar
+from xray.ir.model import IrInstr, IrProgram, IrVar, walk_block
 
 _OPERATOR_WORDS = {"+": "plus", "-": "minus", "*": "times", "/": "divided by"}
 _INFIX = {"+": "+", "-": "-", "*": "\u00d7", "/": "\u00f7"}
@@ -72,7 +72,9 @@ def _find_paragraph(program: IrProgram, instruction: IrInstr) -> str:
 def extract_rules(program: IrProgram) -> list[BusinessRule]:
     rules: list[BusinessRule] = []
     for paragraph_name, block in program.paragraphs.items():
-        for instruction in block:
+        # COMPUTE inside IF/EVALUATE/READ is still a money rule; a shallow walk
+        # silently drops exactly the conditional calculations a reviewer needs.
+        for instruction in walk_block(block):
             if instruction.op not in ("COMPUTE", "ARITH"):
                 continue
             target = instruction.args.get("target")

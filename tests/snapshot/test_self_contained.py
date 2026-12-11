@@ -67,6 +67,18 @@ def test_generate_and_harness_emit_survive_deleting_the_sources(tmp_path):
     assert len(list(archived.rglob("*EquivalenceTest.java"))) == 2
 
 
+def test_generate_accepts_the_snapshot_json_file(tmp_path):
+    snapshot = tmp_path / "snap"
+    pipeline.analyze(FX, snapshot)
+
+    java = tmp_path / "java"
+    pipeline.generate(snapshot / "snapshot.json", java)
+
+    assert list(java.rglob("*Service.java"))
+    assert (snapshot / "evidence.json").exists()
+    assert json.loads((snapshot / "evidence.json").read_text(encoding="utf-8"))["java"]["files"]
+
+
 def test_generate_reports_a_snapshot_without_embedded_ir(tmp_path):
     snapshot = tmp_path / "snap"
     pipeline.analyze(FX, snapshot)

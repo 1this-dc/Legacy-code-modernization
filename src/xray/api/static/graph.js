@@ -66,14 +66,16 @@
   function render(graph, onSelect) {
     currentGraph = graph;
     var container = document.getElementById("cy");
-    if (!graph.nodes.length) {
-      document.getElementById("graph-empty").classList.remove("hidden");
-      return null;
-    }
+    var empty = document.getElementById("graph-empty");
     if (cy) {
       cy.destroy();
       cy = null;
     }
+    if (!graph.nodes.length) {
+      empty.classList.remove("hidden");
+      return null;
+    }
+    empty.classList.add("hidden");
     cy = cytoscape({
       container: container,
       elements: elementData(graph),

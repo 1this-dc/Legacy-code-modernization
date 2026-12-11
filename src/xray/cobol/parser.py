@@ -195,16 +195,28 @@ def _collapse(
     return out_lines, out_numbers, sql_blocks
 
 
+_FIGURATIVE = {
+    "ZERO": "0",
+    "ZEROS": "0",
+    "ZEROES": "0",
+    "SPACE": "",
+    "SPACES": "",
+}
+
+
 def _clean_value(raw: str) -> str:
     """Strip quotes and the sentence period, keeping a decimal literal intact.
 
     ``VALUE 0.0525.`` must yield ``0.0525``: excluding '.' from the literal
-    pattern silently turned every rate into 0.
+    pattern silently turned every rate into 0. Figurative constants are
+    normalised to their value, because ``ZERO`` is not a number to Decimal.
     """
     text = raw.strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
-        return text[1:-1]
-    return text.rstrip(".")
+        text = text[1:-1]
+    else:
+        text = text.rstrip(".")
+    return _FIGURATIVE.get(text.upper(), text)
 
 
 def _parse_data(lines: list[str], numbers: list[int], filename: str) -> list[DataItem]:
@@ -453,31 +465,67 @@ class _Parser:
     def _arithmetic(self, name: str, operator: str) -> Stmt:
         line = self.tokens[self.i].line
         self.i += 1
-        operands = []
-        while not self._eof() and not self._is_word(0, "GIVING", "TO"):
-            if self.tokens[self.i].kind == "period":
+        operands: list[tuple] = []
+        keyword = ""
+        while not self._eof() and self.tokens[self.i].kind != "period":
+            if self._is_word(0, "TO", "FROM", "BY", "INTO", "GIVING"):
+                keyword = self.tokens[self.i].text.upper()
+                self.i += 1
                 break
             operand, self.i = self._operand(self.i)
             operands.append(operand)
-        target = None
-        rounded = False
-        giving = self._is_word(0, "GIVING")
-        if self._is_word(0, "GIVING", "TO"):
+        if not operands:
+            raise self._error(f"{name} requires an operand")
+        allowed = {
+            "ADD": {"TO", "GIVING"},
+            "SUBTRACT": {"FROM", "GIVING"},
+            "MULTIPLY": {"BY", "GIVING"},
+            "DIVIDE": {"INTO", "BY", "GIVING"},
+        }
+        if keyword not in allowed.get(name, set()):
+            raise self._error(f"{name} requires {', '.join(sorted(allowed.get(name, set())))}")
+
+        receiver: tuple | None = None
+        if keyword in ("TO", "FROM", "BY", "INTO"):
+            receiver, self.i = self._operand(self.i)
+
+        target: str | None = None
+        if keyword == "GIVING":
+            if self._eof() or self.tokens[self.i].kind not in ("word", "hyphenated"):
+                raise self._error(f"{name} GIVING requires a receiving field")
+            target = self.tokens[self.i].text.upper()
             self.i += 1
-            if not self._eof() and self.tokens[self.i].kind in ("word", "hyphenated"):
-                target = self.tokens[self.i].text.upper()
-                self.i += 1
+        elif self._is_word(0, "GIVING"):
+            self.i += 1
+            if self._eof() or self.tokens[self.i].kind not in ("word", "hyphenated"):
+                raise self._error(f"{name} GIVING requires a receiving field")
+            target = self.tokens[self.i].text.upper()
+            self.i += 1
+        elif receiver is not None:
+            if receiver[0] != "var":
+                raise self._error(f"{name} {keyword} requires a data item")
+            target = receiver[1]
+        if target is None:
+            raise self._error(f"{name} has no receiving field")
+
+        rounded = False
         if self._is_word(0, "ROUNDED"):
             rounded = True
             self.i += 1
-        if not operands:
-            raise self._error(f"{name} requires an operand")
+
         expr = operands[0]
         for operand in operands[1:]:
             expr = ("bin", operator, expr, operand)
-        if target and not giving and name in ("ADD", "SUBTRACT"):
+        if keyword == "TO":
             # ADD 1 TO WS-I means WS-I = WS-I + 1, not WS-I = 1.
-            expr = ("bin", operator, ("var", target), expr)
+            expr = ("bin", "+", receiver, expr)
+        elif keyword == "FROM":
+            expr = ("bin", "-", receiver, expr)
+        elif keyword == "BY":
+            # MULTIPLY A BY B is A * B; DIVIDE A BY B is A / B.
+            expr = ("bin", operator, expr, receiver)
+        elif keyword == "INTO":
+            expr = ("bin", "/", receiver, expr)
         return Stmt("ARITH", line, rounded=rounded,
                     data={"op": name, "target": target, "expr": expr, "operator": operator})
 
@@ -596,6 +644,9 @@ class _Parser:
         if self._is_word(0, "USING"):
             self.i += 1
             while not self._eof() and not self._at_statement_boundary():
+                if self._is_word(0, "BY") and self._is_word(1, "REFERENCE", "CONTENT", "VALUE"):
+                    self.i += 2
+                    continue
                 token = self.tokens[self.i]
                 if token.kind in ("word", "hyphenated"):
                     using.append(token.text.upper())
@@ -857,7 +908,13 @@ def parse_program(path: Path, copybook_dirs: list[Path] | None = None) -> Progra
         # after the sentence period that closes the header, not after the
         # physical PROCEDURE DIVISION line, or the wrapped names are parsed
         # as statements.
-        if "USING" in lines[procedure_index].upper():
+        first_line = lines[procedure_index].upper()
+        next_line = (
+            lines[procedure_index + 1].strip().upper()
+            if procedure_index + 1 < len(lines)
+            else ""
+        )
+        if "USING" in first_line or next_line.startswith("USING"):
             while header_end < len(lines) and not lines[header_end].rstrip().endswith("."):
                 header_end += 1
             if header_end >= len(lines):

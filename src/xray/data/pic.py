@@ -133,6 +133,8 @@ def decode_field(raw: bytes, t: PicType) -> Decimal:
         if index == len(raw) - 1:
             zone = byte & 0xF0
             if zone == 0xD0:
+                if not t.signed:
+                    raise ValueError("unsigned zoned field has a negative sign zone")
                 negative = True
             elif zone not in (0xC0, 0xF0):
                 raise ValueError(f"bad sign zone 0x{zone:02X}")

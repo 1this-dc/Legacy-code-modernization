@@ -54,10 +54,12 @@ def test_shared_working_storage_is_declared_once(tmp_path):
 def test_rule_method_declares_self_referencing_target(tmp_path):
     # COMPUTE WS-INT = WS-INT / 2 must take intValue as a parameter; a method
     # that uses an undeclared identifier is a javac error the parser cannot see.
+    # WS-INT has two rules (IF branch and CALC-PARA), so both overloads exist.
     source = _source(tmp_path)
-    match = re.search(r"public BigDecimal computeInt\(([^)]*)\)", source)
-    assert match, source
-    assert "intValue" in match.group(1)
+    matches = re.findall(r"public BigDecimal computeInt\(([^)]*)\)", source)
+    assert matches, source
+    assert any("intValue" in parameters for parameters in matches), source
+    assert len(matches) == 2, source
 
 
 def test_one_method_per_paragraph(tmp_path):

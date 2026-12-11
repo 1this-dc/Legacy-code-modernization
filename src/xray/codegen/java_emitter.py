@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from xray.codegen.naming import service_class
 from xray.graph.rules import BusinessRule
 from xray.ir.model import IrInstr, IrProgram
 
@@ -483,7 +484,10 @@ class _Translator:
     def _call(self, args: dict, pad: str) -> list[str]:
         target = str(args.get("target", "")).upper()
         result = self._temporary_name("callResult")
-        lines = [f'{pad}Map<String, BigDecimal> {result} = callProgram("{target}", c.toMap());']
+        lines = [
+            f'{pad}Map<String, BigDecimal> {result} = '
+            f'callProgram("{target}", "{service_class(target)}", c.toMap());'
+        ]
         for variable in args.get("using", []) or []:
             key = variable.upper()
             if self._kind(key) != "decimal":
@@ -560,13 +564,20 @@ class _Translator:
         )
 
     def rule_methods_source(self) -> str:
-        seen: set[str] = set()
+        # A target can have more than one rule (for example a conditional
+        # COMPUTE and a later paragraph COMPUTE).  Java overloading keeps both
+        # as long as their parameter lists differ; an identical signature is
+        # emitted once because a duplicate method would not compile.
+        seen: set[tuple[str, tuple[str, ...]]] = set()
         methods: list[str] = []
         for rule in self.rules:
             name = f"compute{_pascal(rule.target)}"
-            if name in seen:
+            variables: list[str] = []
+            _expr_variables(rule.expr, variables)
+            signature = (name, tuple(variables))
+            if signature in seen:
                 continue
-            seen.add(name)
+            seen.add(signature)
             methods.append(self._rule_method(rule))
         return "\n\n".join(methods)
 
@@ -587,9 +598,9 @@ class _Translator:
         return (
             f"{_INDENT}@SuppressWarnings(\"unchecked\")\n"
             f"{_INDENT}private Map<String, BigDecimal> callProgram("
-            f"String name, Map<String, BigDecimal> arguments) {{\n"
+            f"String name, String className, Map<String, BigDecimal> arguments) {{\n"
             f"{_INDENT * 2}try {{\n"
-            f"{_INDENT * 3}Class<?> type = Class.forName(\"{_PACKAGE}.\" + name + \"Service\");\n"
+            f"{_INDENT * 3}Class<?> type = Class.forName(\"{_PACKAGE}.\" + className);\n"
             f"{_INDENT * 3}Object service = type.getDeclaredConstructor().newInstance();\n"
             f"{_INDENT * 3}return (Map<String, BigDecimal>) type.getMethod(\"evaluate\", Map.class)"
             f".invoke(service, arguments);\n"
@@ -631,7 +642,7 @@ import org.springframework.stereotype.Service;
  * Do not hand-edit; regenerate from the snapshot instead.
  */
 @Service
-public class {program.name}Service {{
+public class {service_class(program.name)} {{
 
 """
     return header + "\n\n".join(sections) + "\n}\n"
@@ -715,7 +726,7 @@ def emit_service(program: IrProgram, rules: list[BusinessRule], out: Path,
     (out / "pom.xml").write_text(_pom(), encoding="utf-8")
     money_path = package_dir / "Money.java"
     money_path.write_text(_MONEY_SOURCE, encoding="utf-8")
-    service_path = package_dir / f"{program.name}Service.java"
+    service_path = package_dir / f"{service_class(program.name)}.java"
     service_path.write_text(_service_source(program, rules), encoding="utf-8")
 
     if gateway is not None:

@@ -24,37 +24,73 @@ METHOD = (
 )
 
 
+def _walk_value(value, depth: int):
+    if isinstance(value, IrInstr):
+        yield from _walk([value], depth)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _walk_value(item, depth)
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _walk_value(item, depth)
+
+
 def _walk(block: IrBlock, depth: int = 0):
     for instruction in block:
         yield instruction, depth
         for value in instruction.args.values():
-            if isinstance(value, list):
-                nested = [item for item in value if isinstance(item, IrInstr)]
-                if nested:
-                    yield from _walk(nested, depth + 1)
+            # EVALUATE stores its branches as a list of dicts, not a flat list
+            # of instructions; recurse through both shapes.
+            yield from _walk_value(value, depth + 1)
 
 
 def _is_decision(instruction: IrInstr) -> bool:
     if instruction.op == "PERFORM" and instruction.args.get("until") is not None:
         return True
-    if instruction.op == "READ" and instruction.args.get("at_end"):
+    if instruction.op == "READ" and "at_end" in instruction.args:
         return True
     return instruction.op in {"IF", "EVALUATE", "GO"}
 
 
 def reachable_paragraphs(program: IrProgram) -> set[str]:
+    """Reachability with fall-through, PERFORM/THRU and GO TO.
+
+    A COBOL mainline falls through paragraph after paragraph until STOP RUN or
+    a GO TO. Counting only PERFORM targets overstates dead code, and ignoring
+    THRU ranges understates it; both are mapped here the same way as the graph.
+    """
+    order = list(program.paragraphs)
+    if not order:
+        return set()
     seen: set[str] = set()
-    stack = [program.entry] if program.entry else []
-    while stack:
-        name = stack.pop()
-        if not name or name in seen or name not in program.paragraphs:
-            continue
+    start = order.index(program.entry) if program.entry in order else 0
+    for name in order[start:]:
         seen.add(name)
-        for instruction, _ in _walk(program.paragraphs[name]):
+        if any(
+            instruction.op in {"HALT", "GO"}
+            for instruction, _ in _walk(program.paragraphs.get(name, []))
+        ):
+            break
+
+    pending = list(seen)
+    while pending:
+        name = pending.pop()
+        for instruction, _ in _walk(program.paragraphs.get(name, [])):
+            targets: list[str] = []
             if instruction.op == "PERFORM":
                 target = str(instruction.args.get("target") or "").upper()
+                thru = str(instruction.args.get("thru") or "").upper()
                 if target:
-                    stack.append(target)
+                    targets.append(target)
+                if target in order and thru in order:
+                    low, high = sorted((order.index(target), order.index(thru)))
+                    targets.extend(order[low : high + 1])
+            elif instruction.op == "GO":
+                targets.append(str(instruction.args.get("label") or "").upper())
+            for target in targets:
+                if target in program.paragraphs and target not in seen:
+                    seen.add(target)
+                    pending.append(target)
     return seen
 
 

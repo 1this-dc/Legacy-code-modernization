@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from xray.data.pic import parse_pic, pack, unpack
+from xray.data.pic import decode_field, parse_pic, pack, unpack
 
 
 def test_parses_signed_packed_money():
@@ -31,3 +31,9 @@ def test_overflow_raises_rather_than_truncating():
     t = parse_pic("S9(3)V99", "COMP-3")
     with pytest.raises(OverflowError):
         pack(Decimal("12345.67"), t)
+
+
+def test_unsigned_zoned_field_rejects_a_negative_sign():
+    t = parse_pic("9(4)", "DISPLAY")
+    with pytest.raises(ValueError, match="negative sign"):
+        decode_field(bytes.fromhex("F0F0F0D0"), t)

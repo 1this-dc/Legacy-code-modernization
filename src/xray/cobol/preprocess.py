@@ -86,7 +86,8 @@ def _preprocess(path: Path, dirs: list[Path], depth: int) -> PreprocessedSource:
         indicator = line[6]
         code = line[7:72].rstrip()
 
-        if indicator in "*/" and code.strip():
+        if indicator == "*" and code.strip():
+            # '*' is a comment; '/' is a page eject and its code is still source.
             continue
         if not code.strip():
             continue

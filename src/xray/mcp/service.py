@@ -9,18 +9,21 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import tempfile
 from decimal import Decimal
 from pathlib import Path
 
 from xray.cobol.ast_nodes import Program
 from xray.codegen.java_emitter import UnsupportedEmission, emit_service
+from xray.codegen.naming import equivalence_class, service_class
 from xray.graph.rules import extract_rules
 from xray.harness.corpus import Case
 from xray.harness.junit import render_junit
 from xray.harness.txnlog import FieldSpec, normalise, parse_csv, parse_fixed
 from xray.ir.interp import run
-from xray.ir.model import IrProgram
+from xray.ir.model import IrProgram, walk_block
+from xray.paths import write_text_within
 from xray.llm.gateway import LLMUnavailable, OllamaGateway
 from xray.llm.guard import UnsafeProposalError
 from xray.mcp import metrics
@@ -42,6 +45,7 @@ from xray.mcp.models import (
 )
 
 DEFAULT_PACKAGE = "com.acme.modernized"
+_PACKAGE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$")
 _ORACLE = (
     "IR interpreter executing the same IR the Java emitter consumes; expected values "
     "are the legacy outputs for each logged transaction, never hand-authored constants."
@@ -62,7 +66,7 @@ def _rule_line(rule) -> int:
 def _rule_paragraph(program: IrProgram, rule) -> str:
     """Find the paragraph containing the rule so dead code can be labelled."""
     for name, block in program.paragraphs.items():
-        for instruction in block:
+        for instruction in walk_block(block):
             if instruction.line == _rule_line(rule) and instruction.args.get("target") == rule.target:
                 return name
     return program.entry
@@ -247,9 +251,9 @@ def _prepare_output(root: Path, output_dir: str | None) -> Path | None:
 
 def _write_files(out: Path, files: list[GeneratedFile]) -> None:
     for generated in files:
-        target = out / generated.path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(generated.content, encoding="utf-8", newline="")
+        # The path is published to the caller, so contain every write even if a
+        # future producer forgets to build a safe relative path.
+        write_text_within(out, generated.path, generated.content, label="generated file")
 
 
 def generate_equivalence_tests(
@@ -263,6 +267,12 @@ def generate_equivalence_tests(
     package: str = DEFAULT_PACKAGE,
     output_dir: str | None = None,
 ) -> EquivalenceResult:
+    if not isinstance(package, str) or not _PACKAGE_RE.fullmatch(package):
+        raise XrayToolError(
+            "INVALID_PACKAGE",
+            f"invalid Java package: {package!r}",
+            hint="Use dot-separated Java identifiers, e.g. com.acme.modernized.",
+        )
     loaded, program, ir = load_program(root, module_path)
     _reject_cics(program, loaded.display)
     rules = _require_rules(ir)
@@ -291,8 +301,23 @@ def generate_equivalence_tests(
         }
     )
 
+    # A mainframe extract often covers many programs. Replaying another
+    # program's rows through this one would produce plausible but wrong cases.
+    matching = [
+        record
+        for record in parsed.records
+        if not record.program or record.program.upper() == program.name.upper()
+    ]
+    if not matching:
+        raise XrayToolError(
+            "TXNLOG_PROGRAM_MISMATCH",
+            f"transaction log has no record for {program.name}",
+            hint="Filter the extract by PROGRAM, or remove that column.",
+            details={"program": program.name},
+        )
+
     cases: list[Case] = []
-    for record in parsed.records:
+    for record in matching:
         inputs = {
             name: value
             for name, value in record.fields.items()
@@ -337,7 +362,7 @@ def generate_equivalence_tests(
     source = render_junit(program.name, cases, package)
     relative = (
         f"src/test/java/{package.replace('.', '/')}/"
-        f"{program.name}EquivalenceTest.java"
+        f"{equivalence_class(program.name)}.java"
     )
     files = [
         GeneratedFile(path=relative, sha256=_digest(source), content=source)
@@ -349,7 +374,7 @@ def generate_equivalence_tests(
     return EquivalenceResult(
         program=program.name,
         file=loaded.path.name,
-        test_class=f"{program.name}EquivalenceTest",
+        test_class=equivalence_class(program.name),
         test_case_count=len(cases),
         suite_sha256=_digest(source),
         oracle=_ORACLE,
@@ -362,8 +387,8 @@ def generate_equivalence_tests(
         ),
         files=files,
         warnings=[
-            "The generated suite asserts against CBACT04CService, which "
-            "refactor_to_spring_boot emits; run both tools before executing Maven."
+            f"The generated suite asserts against {service_class(program.name)}, "
+            "which refactor_to_spring_boot emits; run both tools before executing Maven."
         ],
     )
 

@@ -5,11 +5,52 @@ All notable changes to COBOL X-Ray are recorded here. The format follows
 [PEP 440](https://peps.python.org/pep-0440/) pre-release spellings
 (`0.2.0rc2`) and tags use the hyphenated form (`v0.2.0-rc.2`).
 
-The project is at **0.2.1**. The hosted Linux CI run passed on 10 Dec 2026 and
-both artifacts ship with the release. The gstack `/cso` audit runs in CI when
+The project is at **0.2.2**. The hosted Linux CI run and the artifacts are
+recorded on the release. The gstack `/cso` audit runs in CI when
 the `ANTHROPIC_API_KEY` secret exists; without it the job is skipped, not
 failed, so no `/cso` result is claimed. Each version heading links to the commit
 range on GitHub.
+
+## [0.2.2] - 2026-12-11
+
+A correctness patch from a full-app review with the local `qwen3.5:9b` model
+and manual triage. The snapshot format is unchanged; Java output is regenerated
+with valid class names and contained paths.
+
+The local suite passes **345 tests with 11 host-limited skips**; the hosted
+workflow result is recorded on the release.
+
+### Fixed
+
+- COBOL program names that are not valid Java identifiers (`MY-PROG`) now map
+  to a deterministic Java-safe class (`MY_PROGService`); a class-name collision
+  fails with a clear error instead of overwriting another service.
+- `xray generate` and `xray harness verify` accept `snapshot.json` as the
+  `--snapshot` value and write evidence beside it.
+- `SUBTRACT ... FROM`, `MULTIPLY ... BY`, `DIVIDE ... INTO` and `DIVIDE ... BY`
+  build the receiver expression in the right order; before, the preposition was
+  read as an operand and the calculated value was wrong.
+- `CALL ... USING BY REFERENCE|CONTENT|VALUE` no longer records `BY` and the
+  phrase as input fields.
+- `PROCEDURE DIVISION` followed by `USING ...` on the next line treats the
+  clause as a header, not as the first paragraph.
+- `VALUE ZERO|ZEROS|SPACE|SPACES` is normalised, so numeric moves no longer
+  fail on the figurative constant.
+- A `/` in the indicator area is a page eject, not a comment: its code is kept.
+- Conditional COMPUTE statements inside IF, EVALUATE and READ are extracted as
+  business rules; a target with several rules emits Java overloads instead of
+  dropping all but the first.
+- The dead-code metric follows fall-through and `PERFORM THRU`, and counts
+  EVALUATE arms.
+- Transaction-log replay filters rows by the `PROGRAM` column and reports
+  `TXNLOG_PROGRAM_MISMATCH` when no row matches, instead of replaying another
+  program's rows.
+- An unsigned zoned PIC rejects a negative sign instead of accepting it.
+- `javac` and the JUnit gate have timeouts and report them instead of hanging.
+- MCP `package` is validated and generated files stay inside the output
+  directory; the HTTP API removes the extracted snapshot temporary directory
+  when loading fails.
+- The dashboard clears the previous graph when a snapshot has no nodes.
 
 ## [0.2.1] - 2026-12-11
 
@@ -212,7 +253,8 @@ Tagged `v0.1.0-pilot-baseline` at `e812465`. The pinned supply-chain baseline
 that predates the scored audit. It is not a release and, per `SECURITY.md`, is
 not a supported version.
 
-[Unreleased]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0-rc.2...v0.2.0
 [0.2.0rc2]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0-rc.1...v0.2.0-rc.2

@@ -3,7 +3,7 @@
 COBOL X-Ray parses fixed-format IBM Enterprise COBOL, replays it through a
 deterministic interpreter and emits a Spring Boot Java project whose generated
 JUnit suites must execute green before an evidence pack counts. Changes are
-welcome, but the project is at **0.2.0** and its
+welcome, but the project is at **0.2.2** and its
 guarantees are the product, so a patch that broadens COBOL coverage by weakening
 one of them will be declined.
 

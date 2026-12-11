@@ -249,11 +249,26 @@ def run_junit(services: list[Path], tests: list[Path], jar: str | Path | None = 
         classes = work / "classes"
         classes.mkdir()
         stub = service_stub(work)
-        compiled = subprocess.run(
-            [javac, "-encoding", "UTF-8", "-d", str(classes), "-cp", str(launcher),
-             str(stub), *map(str, sources)],
-            capture_output=True, text=True, timeout=timeout,
-        )
+        try:
+            compiled = subprocess.run(
+                [javac, "-encoding", "UTF-8", "-d", str(classes), "-cp", str(launcher),
+                 str(stub), *map(str, sources)],
+                capture_output=True, text=True, timeout=timeout,
+            )
+        except subprocess.TimeoutExpired:
+            return JunitReport(
+                mode="junit",
+                ok=False,
+                detail=f"javac timed out after {timeout}s before any test ran",
+                compiled=False,
+            )
+        except OSError as exc:
+            return JunitReport(
+                mode="junit",
+                ok=False,
+                detail=f"javac could not be started: {exc}",
+                compiled=False,
+            )
         if compiled.returncode != 0:
             return JunitReport(
                 mode="junit",
@@ -264,16 +279,31 @@ def run_junit(services: list[Path], tests: list[Path], jar: str | Path | None = 
             )
 
         reports = work / "reports"
-        executed = subprocess.run(
-            [java, "-jar", str(launcher), "execute",
-             "--class-path", str(classes),
-             "--scan-class-path",
-             "--reports-dir", str(reports),
-             "--disable-banner",
-             "--details=summary",
-             "--fail-if-no-tests"],
-            capture_output=True, text=True, timeout=timeout,
-        )
+        try:
+            executed = subprocess.run(
+                [java, "-jar", str(launcher), "execute",
+                 "--class-path", str(classes),
+                 "--scan-class-path",
+                 "--reports-dir", str(reports),
+                 "--disable-banner",
+                 "--details=summary",
+                 "--fail-if-no-tests"],
+                capture_output=True, text=True, timeout=timeout,
+            )
+        except subprocess.TimeoutExpired:
+            return JunitReport(
+                mode="junit",
+                ok=False,
+                detail=f"JUnit timed out after {timeout}s",
+                compiled=True,
+            )
+        except OSError as exc:
+            return JunitReport(
+                mode="junit",
+                ok=False,
+                detail=f"JUnit could not be started: {exc}",
+                compiled=True,
+            )
         output = (executed.stdout or "") + (executed.stderr or "")
         tests_run, failures, errors, skipped, suites, suite_results, duration = _read_reports(reports)
         ok = (

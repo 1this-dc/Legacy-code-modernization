@@ -19,6 +19,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
 from xray.audit import AuditLog, token_fingerprint
+from xray.codegen.naming import service_class
 from xray.harness.junit_gate import junit_telemetry
 from xray.paths import PathEscape, resolve_within, safe_component
 from xray.portable import materialize_snapshot
@@ -62,12 +63,18 @@ def create_app(
     audit_log: str | Path | None = None,
 ) -> FastAPI:
     snapshot_dir, cleanup = materialize_snapshot(snapshot_dir)
-    if signing_key is None:
-        signing_key = load_signing_key_from_env()
-    key = load_signing_key(signing_key)
-    audit = AuditLog(audit_log)
-    key_fingerprint = token_fingerprint(token)
-    snapshot = load_snapshot_document(snapshot_dir, signing_key=key)
+    try:
+        if signing_key is None:
+            signing_key = load_signing_key_from_env()
+        key = load_signing_key(signing_key)
+        audit = AuditLog(audit_log)
+        key_fingerprint = token_fingerprint(token)
+        snapshot = load_snapshot_document(snapshot_dir, signing_key=key)
+    except Exception:
+        # A zip is extracted into a temporary directory; do not leak it when
+        # the snapshot or its key is rejected.
+        cleanup()
+        raise
 
     java_root = Path(java_dir).resolve() if java_dir else (snapshot_dir.parent / "java")
     if not java_root.is_dir():
@@ -312,7 +319,7 @@ def create_app(
         java_text = None
         if java_root is not None:
             relative = (
-                f"src/main/java/com/acme/modernized/{entry['name']}Service.java"
+                f"src/main/java/com/acme/modernized/{service_class(entry['name'])}.java"
             )
             try:
                 service = resolve_within(java_root, relative, label="java service")

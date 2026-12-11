@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import shutil
 from decimal import Decimal
 from pathlib import Path
@@ -10,7 +11,9 @@ from pathlib import Path
 import pytest
 
 from xray.data.pic import PicType, pack
-from xray.mcp.service import generate_equivalence_tests
+from xray.mcp.models import GeneratedFile
+from xray.mcp.service import _write_files, generate_equivalence_tests
+from xray.paths import PathEscape
 
 CARD = "fixtures/carddemo/cobol/CBACT04C.cbl"
 LOG = "fixtures/carddemo/logs/cbact04c_txnlog.csv"
@@ -169,3 +172,84 @@ def test_suite_can_be_written_to_a_contained_directory(
     assert written.exists()
     assert result.files[0].path.startswith("src/test/java/com/acme/modernized/")
     assert result.files[0].sha256 == hashlib.sha256(written.read_bytes()).hexdigest()
+
+
+@pytest.mark.parametrize(
+    "package", ["../../evil", "com.acme;evil", "com..acme", ""]
+)
+def test_invalid_java_package_is_rejected(repo_root: Path, xray_error, package: str) -> None:
+    with xray_error("INVALID_PACKAGE"):
+        generate_equivalence_tests(repo_root, CARD, LOG, package=package)
+
+
+def test_custom_package_writes_inside_the_output(workspace: Path, repo_root: Path) -> None:
+    (workspace / "log.csv").write_bytes((Path(repo_root) / LOG).read_bytes())
+
+    result = generate_equivalence_tests(
+        workspace,
+        "CBACT04C.cbl",
+        "log.csv",
+        package="com.acme.bank",
+        output_dir="out",
+    )
+
+    relative = "src/test/java/com/acme/bank/CBACT04CEquivalenceTest.java"
+    assert result.files[0].path == relative
+    assert (workspace / "out" / relative).exists()
+
+
+def test_generated_file_path_cannot_escape_the_output(tmp_path: Path) -> None:
+    with pytest.raises(PathEscape):
+        _write_files(
+            tmp_path,
+            [GeneratedFile(path="../escape.txt", sha256="", content="x")],
+        )
+
+
+def test_records_for_other_programs_are_ignored(workspace: Path) -> None:
+    (workspace / "log.csv").write_text(
+        "txn_id,program,acct_curr_bal\n"
+        "T1,OTHER,10.00\n"
+        "T2,CBACT04C,20.00\n",
+        encoding="utf-8",
+        newline="",
+    )
+
+    result = generate_equivalence_tests(workspace, "CBACT04C.cbl", "log.csv")
+
+    assert result.test_case_count == 1
+    assert "T1" not in result.files[0].content
+    assert '"T2"' in result.files[0].content
+
+
+def test_log_without_matching_program_is_rejected(workspace: Path, xray_error) -> None:
+    (workspace / "log.csv").write_text(
+        "txn_id,program,acct_curr_bal\nT1,OTHER,10.00\n",
+        encoding="utf-8",
+        newline="",
+    )
+
+    with xray_error("TXNLOG_PROGRAM_MISMATCH"):
+        generate_equivalence_tests(workspace, "CBACT04C.cbl", "log.csv")
+
+
+def test_hyphenated_program_gets_a_java_safe_test_class(
+    workspace: Path, repo_root: Path
+) -> None:
+    source = workspace / "CBACT04C.cbl"
+    renamed, count = re.subn(
+        r"PROGRAM-ID\.\s+CBACT04C\.", "PROGRAM-ID. MY-PROG.", source.read_text(encoding="utf-8")
+    )
+    assert count == 1
+    source.write_text(renamed, encoding="utf-8")
+    (workspace / "log.csv").write_bytes(
+        (Path(repo_root) / LOG).read_bytes().replace(b"CBACT04C", b"MY-PROG")
+    )
+
+    result = generate_equivalence_tests(workspace, "CBACT04C.cbl", "log.csv")
+
+    assert result.program == "MY-PROG"
+    assert result.test_class == "MY_PROGEquivalenceTest"
+    assert "class MY_PROGEquivalenceTest" in result.files[0].content
+    assert "private final MY_PROGService service" in result.files[0].content
+    assert result.files[0].path.endswith("MY_PROGEquivalenceTest.java")
