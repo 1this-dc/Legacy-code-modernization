@@ -9,12 +9,15 @@ The pipeline is deterministic: no model calls are required, every generated
 artifact is hashed, and the snapshot alone is enough to regenerate and re-test
 the Java output after the original COBOL tree is gone.
 
-**Release status: `0.2.0` (tag `v0.2.0`), first public release.**
+**Release status: `0.2.1` (tag `v0.2.1`), a security-hardening patch.**
 The full CI workflow runs green on hosted Linux, and the wheel and the sdist
-ship with the release. The gstack `/cso` audit runs in CI when the
+ship with the release. CI attests their build provenance, so an artifact can be
+checked with `gh attestation verify <file> --repo
+1this-dc/Legacy-code-modernization`. The gstack `/cso` audit runs in CI when the
 `ANTHROPIC_API_KEY` secret exists; without it the job is skipped, not passed,
-so no `/cso` result is claimed. A local DeepSeek sweep and its triage are in
-[docs/SECURITY_AUDIT_2026-12-10.md](docs/SECURITY_AUDIT_2026-12-10.md).
+so no `/cso` result is claimed. Two local sweeps and their triage are in
+[docs/SECURITY_AUDIT_2026-12-10.md](docs/SECURITY_AUDIT_2026-12-10.md) and
+[docs/SECURITY_AUDIT_2026-12-11.md](docs/SECURITY_AUDIT_2026-12-11.md).
 Report vulnerabilities through [SECURITY.md](SECURITY.md).
 
 ---
@@ -308,12 +311,13 @@ xray serve --snapshot build/snap --java build/java --port 8017 &
 XRAY_BROWSER=chromium XRAY_BASE_URL=http://127.0.0.1:8017 python scripts/e2e_browser.py
 ```
 
-Last recorded local run (9 Dec 2026): **324 passed, 9 skipped** on the Python
+Last recorded local run (10 Dec 2026): **324 passed, 11 skipped** on the Python
 suite (JDK 21 + GnuCOBOL 3.3-dev), **10/10** CardDemo and **26/26**
 commercial-loan vectors in both Maven and JUnit engines, and **18 browser
 assertions** (17 checks plus one informational note, 0 failures). The hosted
-Linux run on 10 Dec 2026 measured **328 passed and 5 skipped** on Python
-3.11, 3.12 and 3.13.
+Linux run on 11 Dec 2026 at `c8aa202` measured **330 passed and 5 skipped** on
+Python 3.11, 3.12 and 3.13. The two extra skips locally are the copybook and
+`graph.db` symlink tests, which Windows policy refuses to create links for.
 
 ---
 

@@ -1,6 +1,7 @@
 """Local CSO-style audit: drive a local Ollama model over the security surface.
 
-Each window of source is reviewed by deepseek-r1:8b. Results are merged into
+Each window of source is reviewed by the model named in ``XRAY_AUDIT_MODEL``
+(default deepseek-coder:6.7b). Results are merged into
 build/local-cso/report.json in the same shape the gstack CSO gate emits, so the
 findings can be triaged the same way. Raw model output is kept for audit.
 """

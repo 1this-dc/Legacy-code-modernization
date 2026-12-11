@@ -64,7 +64,9 @@ resolved and then opened, so a local attacker who can create a symlink in that
 directory between the two steps could redirect the write. The window is small,
 the directory is the operator's output directory, and the code re-resolves after
 `mkdir`. It needs local write access to a directory the attacker would already
-control, so it is not a remote issue. It is not fixed in `0.2.0`.
+control, so it is not a remote issue. It was not fixed in `0.2.0`; `0.2.1`
+builds `graph.db` in a temporary file and moves it into place with `os.replace`,
+so the final path is replaced rather than followed.
 
 ## Outcome
 

@@ -17,6 +17,11 @@ A security-hardening patch. It changes no analysis result: `xray analyze`,
 `generate`, `harness verify` and `serve` produce the same snapshots, Java and
 evidence as `0.2.0` for the shipped fixtures.
 
+Verified on hosted Ubuntu at `c8aa202`: **330 passed, 5 skipped, 0 failed** on
+Python 3.11, 3.12 and 3.13, with the offline Maven and JUnit gates green, Tier B
+`cases=12 fields=26`, the wheel and sdist smoke-installed, the browser E2E green
+and the build-provenance attestation created.
+
 ### Added
 
 - GitHub-signed build provenance for the CI-built wheel and sdist. The Python

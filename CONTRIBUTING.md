@@ -80,12 +80,13 @@ python -m pytest -o addopts="" -q
 `-o addopts=""` clears the `-q` configured in `pyproject.toml`, so the invocation
 you report is the invocation that ran. Use this exact form when quoting a count.
 
-Last recorded local run (9 Dec 2026, Windows, JDK 21 and GnuCOBOL 3.3-dev):
-**324 passed, 9 skipped, 0 failed**. All nine skips are symlink-privilege tests
-(`tests/security/test_sec08_paths.py` ×8 and `tests/mcp/test_malformed.py` ×1)
-that Windows policy denies; they are skipped, not passed. The hosted Linux run
-on 10 Dec 2026 measured **328 passed and 5 skipped**; the four extra passes are
-the symlink-containment tests that Windows policy denies.
+Last recorded local run (10 Dec 2026, Windows, JDK 21 and GnuCOBOL 3.3-dev):
+**324 passed, 11 skipped, 0 failed**. All eleven skips are symlink-privilege
+tests (`tests/security/test_sec08_paths.py` ×10 and
+`tests/mcp/test_malformed.py` ×1) that Windows policy denies; they are skipped,
+not passed. The hosted Linux run on 11 Dec 2026 at `c8aa202` measured **330
+passed and 5 skipped**; the six extra passes are the symlink-containment tests
+that Windows policy denies.
 
 One area at a time:
 
