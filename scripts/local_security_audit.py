@@ -18,6 +18,7 @@ from pathlib import Path
 
 MODEL = os.environ.get("XRAY_AUDIT_MODEL", "deepseek-coder:6.7b")
 PREFILL = os.environ.get("XRAY_AUDIT_PREFILL") == "1"
+THINK = os.environ.get("XRAY_AUDIT_THINK", "1") == "1"
 URL = "http://127.0.0.1:11434/api/chat"
 OUT = Path(os.environ.get("XRAY_AUDIT_OUT", "build/local-cso"))
 TARGETS = [
@@ -38,7 +39,8 @@ if os.environ.get("XRAY_AUDIT_TARGETS"):
     TARGETS = [item.strip() for item in os.environ["XRAY_AUDIT_TARGETS"].split(",") if item.strip()]
 WINDOW = 130
 OVERLAP = 15
-NUM_PREDICT = 900
+NUM_PREDICT = 1600
+THINKING: bool | None = None
 
 SYSTEM = (
     "You are a security code auditor. The code is a Python tool that parses hostile "
@@ -76,6 +78,23 @@ def windows(path: Path):
             break
 
 
+def can_think() -> bool:
+    """Ask Ollama whether the selected model supports a thinking pass."""
+    global THINKING
+    if THINKING is None:
+        try:
+            request = urllib.request.Request(
+                "http://127.0.0.1:11434/api/show",
+                data=json.dumps({"model": MODEL}).encode(),
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(request, timeout=30) as response:
+                THINKING = "thinking" in (json.loads(response.read()).get("capabilities") or [])
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+            THINKING = False
+    return THINKING
+
+
 def ask(prompt: str, *, think: bool = True, num_predict: int | None = None) -> tuple[str, str]:
     body = {
         "model": MODEL,
@@ -93,7 +112,7 @@ def ask(prompt: str, *, think: bool = True, num_predict: int | None = None) -> t
             "num_ctx": 8192,
         },
     }
-    if "r1" in MODEL:
+    if can_think():
         body["think"] = think
     payload = json.dumps(body).encode()
     req = urllib.request.Request(URL, data=payload, headers={"Content-Type": "application/json"})
@@ -152,7 +171,7 @@ def main() -> int:
                     f"numbers on the left.\n\n{body}\n\n{SCHEMA}"
                 )
                 started = time.time()
-                content, thinking = ask(prompt)
+                content, thinking = ask(prompt, think=THINK)
                 items = parse(content) or parse(thinking)
                 if not items and len(content.strip()) < 2:
                     # The reasoning pass ran out of budget before it answered;

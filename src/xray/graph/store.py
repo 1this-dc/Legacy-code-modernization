@@ -9,7 +9,9 @@ the IR and never re-reads the COBOL sources.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import tempfile
 from pathlib import Path
 
 from xray.ir.model import walk_block
@@ -96,13 +98,26 @@ def _paragraph_edges(programs: list[tuple[object, object]]) -> list[tuple]:
 
 
 def write_graph_db(path: Path, snapshot: dict, programs: list[tuple[object, object]]) -> Path:
+    """Write the database atomically, never through a pre-existing symlink.
+
+    The file is built in a temporary file in the same directory and moved into
+    place with ``os.replace``. A symlink planted at ``graph.db`` is replaced as
+    a directory entry, never followed, so the write cannot escape the output
+    directory even if the check and the open race.
+    """
+
     path = Path(path)
-    if path.exists():
-        path.unlink()
+    if path.is_dir():
+        raise IsADirectoryError(str(path))
     graph = snapshot["graph"]
     dead_keys = {(item["program"], item["paragraph"]) for item in graph["dead"]}
 
-    connection = sqlite3.connect(path)
+    descriptor, temporary = tempfile.mkstemp(
+        prefix=f".{path.name}.xray-", dir=str(path.parent)
+    )
+    os.close(descriptor)
+    connection = sqlite3.connect(temporary)
+    replaced = False
     try:
         connection.executescript(SCHEMA)
         connection.executemany(
@@ -184,6 +199,12 @@ def write_graph_db(path: Path, snapshot: dict, programs: list[tuple[object, obje
             sorted(rule_rows),
         )
         connection.commit()
-    finally:
         connection.close()
+        os.replace(temporary, path)
+        replaced = True
+    finally:
+        if not replaced:
+            connection.close()
+            if os.path.exists(temporary):
+                os.unlink(temporary)
     return path

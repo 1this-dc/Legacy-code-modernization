@@ -5,13 +5,24 @@ All notable changes to COBOL X-Ray are recorded here. The format follows
 [PEP 440](https://peps.python.org/pep-0440/) pre-release spellings
 (`0.2.0rc2`) and tags use the hyphenated form (`v0.2.0-rc.2`).
 
-The project is at **0.2.0**. The hosted Linux CI run passed on 10 Dec 2026 and
+The project is at **0.2.1**. The hosted Linux CI run passed on 10 Dec 2026 and
 both artifacts ship with the release. The gstack `/cso` audit runs in CI when
 the `ANTHROPIC_API_KEY` secret exists; without it the job is skipped, not
 failed, so no `/cso` result is claimed. Each version heading links to the commit
 range on GitHub.
 
-## [Unreleased]
+## [0.2.1] - 2026-12-11
+
+A security-hardening patch. It changes no analysis result: `xray analyze`,
+`generate`, `harness verify` and `serve` produce the same snapshots, Java and
+evidence as `0.2.0` for the shipped fixtures.
+
+### Added
+
+- GitHub-signed build provenance for the CI-built wheel and sdist. The Python
+  3.12 job runs `actions/attest-build-provenance`, so a buyer can check an
+  artifact with `gh attestation verify <file> --repo
+  1this-dc/Legacy-code-modernization`.
 
 ### Changed
 
@@ -21,6 +32,17 @@ range on GitHub.
   present but the report is missing, unfinished or unassessed, or contains a
   supported High or Critical finding. Before this change, every run was red on
   any repository without the secret, including the `v0.2.0` tag.
+
+### Fixed
+
+- Copybook reads now resolve through `resolve_within`. A symlink named
+  `NAME.cpy` in a copybook directory can no longer pull a file from outside the
+  analyzed tree. This was the last reader that did not apply the containment
+  policy.
+- `graph.db` is built in a temporary file in the output directory and moved
+  into place with `os.replace`. A symlink planted at the output path is now
+  replaced as a directory entry, never followed. This closes the local-only
+  write race noted in the 10 Dec sweep.
 
 ## [0.2.0] - 2026-12-10
 
@@ -185,7 +207,8 @@ Tagged `v0.1.0-pilot-baseline` at `e812465`. The pinned supply-chain baseline
 that predates the scored audit. It is not a release and, per `SECURITY.md`, is
 not a supported version.
 
-[Unreleased]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0-rc.2...v0.2.0
 [0.2.0rc2]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0-rc.1...v0.2.0-rc.2
 [0.2.0rc1]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.1.0-pilot-baseline...v0.2.0-rc.1

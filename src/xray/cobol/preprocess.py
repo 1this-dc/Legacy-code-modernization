@@ -12,6 +12,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from xray.paths import resolve_within
+
 _COPY_RE = re.compile(
     r"^COPY\s+([A-Za-z0-9_-]+)(?:\s+REPLACING\s+(.*?))?\.?$", re.IGNORECASE
 )
@@ -39,14 +41,26 @@ class PreprocessedSource:
 
 
 def _find_copybook(name: str, dirs: list[Path]) -> Path:
+    """Return the copybook file, contained by the directory that holds it.
+
+    ``name`` is already restricted to identifier characters by ``_COPY_RE``,
+    but a pre-existing symlink named ``NAME.cpy`` could still point outside the
+    analyzed tree. Resolve every hit through ``resolve_within`` so a copybook
+    read follows the same containment rule as every other reader.
+    """
+
     for directory in dirs:
+        if not directory.is_dir():
+            continue
         for ext in _EXTENSIONS:
-            candidate = directory / f"{name}{ext}"
-            if candidate.exists():
-                return candidate
-            candidate = directory / f"{name.upper()}{ext}"
-            if candidate.exists():
-                return candidate
+            for stem in (name, name.upper()):
+                candidate = directory / f"{stem}{ext}"
+                if not candidate.exists():
+                    continue
+                return resolve_within(
+                    directory, candidate.name, label="copybook",
+                    must_exist=True, want_file=True,
+                )
     raise CopybookNotFound(f"copybook not found: {name} (searched {[str(d) for d in dirs]})")
 
 

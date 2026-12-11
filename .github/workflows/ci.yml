@@ -23,6 +23,10 @@ jobs:
     name: Full verification (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -141,6 +145,14 @@ jobs:
           rm -rf dist
           python -m build --outdir dist
           ls -l dist
+
+      - name: Attest build provenance
+        if: matrix.python-version == '3.12' && github.event_name == 'push'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.whl
+            dist/*.tar.gz
 
       - name: Install wheel and sdist into isolated venvs
         run: |

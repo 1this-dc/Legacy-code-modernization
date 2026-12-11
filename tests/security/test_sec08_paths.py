@@ -13,6 +13,8 @@ from fastapi.testclient import TestClient
 
 from xray import pipeline
 from xray.api.app import create_app
+from xray.cobol.preprocess import preprocess
+from xray.graph.store import write_graph_db
 from xray.paths import (
     PathEscape,
     extract_archive,
@@ -235,6 +237,45 @@ def test_analyze_rejects_a_source_symlink_that_escapes_the_checkout(tmp_path):
 
     with pytest.raises(PathEscape):
         pipeline.analyze(sources, tmp_path / "snap")
+
+
+def test_copybook_reads_cannot_follow_a_symlink_outside_the_tree(tmp_path):
+    corpus = tmp_path / "corpus"
+    (corpus / "cobol").mkdir(parents=True)
+    (corpus / "copybooks").mkdir()
+    outside = tmp_path / "outside.cpy"
+    outside.write_text("       01 SECRET PIC X(9).\n", encoding="utf-8")
+    try:
+        (corpus / "copybooks" / "SECRET.cpy").symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is not permitted on this host")
+    source = corpus / "cobol" / "MAIN.cbl"
+    source.write_text(
+        "       IDENTIFICATION DIVISION.\n"
+        "       PROGRAM-ID. MAIN.\n"
+        "       DATA DIVISION.\n"
+        "       COPY SECRET.\n"
+        "       PROCEDURE DIVISION.\n"
+        "           STOP RUN.\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(PathEscape):
+        preprocess(source, [corpus / "copybooks"])
+
+
+def test_graph_db_write_replaces_a_symlink_instead_of_following_it(tmp_path):
+    target = tmp_path / "graph.db"
+    outside = tmp_path / "outside.db"
+    outside.write_bytes(b"ORIGINAL")
+    try:
+        target.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is not permitted on this host")
+    snapshot = {"graph": {"nodes": [], "edges": [], "dead": []}, "programs": []}
+    write_graph_db(target, snapshot, [])
+    assert outside.read_bytes() == b"ORIGINAL"
+    assert not target.is_symlink()
+    assert target.read_bytes().startswith(b"SQLite format 3")
 
 
 def test_api_does_not_serve_a_symlinked_junit_file(tmp_path):
