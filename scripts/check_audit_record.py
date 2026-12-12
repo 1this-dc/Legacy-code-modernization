@@ -53,7 +53,9 @@ def main() -> int:
         if not path.is_file():
             changed.append(f"{relative} (missing)")
             continue
-        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        # Normalise line endings so a Windows checkout and a Linux checkout
+        # produce the same digest for the same source.
+        actual = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         if actual != expected:
             changed.append(relative)
     if changed:

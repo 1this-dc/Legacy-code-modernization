@@ -16,7 +16,7 @@
   "sources": {
     "src/xray/api/app.py": "9640daadd9fd37c7c1081e77f777c179a3bf540b95d713afa7205d565f033b52",
     "src/xray/api/static/app.js": "5d42d8a9a9e89cdabf1e56d35c8aea745f78645368a45061a974f75961238125",
-    "src/xray/api/static/graph.js": "a02e3c30a20d9e88407f956d71bfb03823fd8bccfbb047a177d1669267ef287f",
+    "src/xray/api/static/graph.js": "b353ca7bb52552397d8df5584bec4bc5d345af7657e185e54cc4caded6c4b5df",
     "src/xray/audit.py": "104ac274a108c14cf4ac89ef53209c1db3384f48f41978a9465c4f934a438c94",
     "src/xray/cli.py": "cea763599775b59e382d90b900383f0735084cb3485dc0e926e900e4cdd373d7",
     "src/xray/cobol/parser.py": "b43695f9f0541a7f18348eb7b9130ee5804cf48cd4c931e94073c7abe2993333",
