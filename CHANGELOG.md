@@ -11,7 +11,7 @@ the `ANTHROPIC_API_KEY` secret exists; without it the job is skipped, not
 failed, so no `/cso` result is claimed. Each version heading links to the commit
 range on GitHub.
 
-## [0.2.2] - 2026-12-11
+## [0.2.2] - 2026-12-12
 
 A correctness patch from a full-app review with the local `qwen3.5:9b` model
 and manual triage. The snapshot format is unchanged; Java output is regenerated

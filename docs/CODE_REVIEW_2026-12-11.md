@@ -1,4 +1,4 @@
-# COBOL X-Ray — Full-App Review, 11 Dec 2026
+# COBOL X-Ray — Full-App Review, 11–12 Dec 2026
 
 This review was requested after `0.2.1`. There was no Anthropic credential, so
 `/cso` could not run. The strongest model installed locally, `qwen3.5:9b`
