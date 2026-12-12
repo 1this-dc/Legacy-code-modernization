@@ -20,8 +20,10 @@ Ollama); the project has no hosted audit credential. The run, its triage and
 the audited file hashes are in
 [docs/SECURITY_AUDIT_2026-12-12.md](docs/SECURITY_AUDIT_2026-12-12.md) and
 [docs/security/local-audit.json](docs/security/local-audit.json), and a release
-tag is gated by `scripts/check_audit_record.py`. The gstack `/cso` audit did
-not run, and no `/cso` result is claimed. Earlier sweeps are in
+tag is gated by `scripts/check_audit_record.py`. The `v0.2.2-pilot-ready` tag
+points at the audited commit `370d598`; it rests on the local audit, not on a
+`/cso` result. The gstack `/cso` audit did not run, and no `/cso` result is
+claimed. Earlier sweeps are in
 [docs/SECURITY_AUDIT_2026-12-10.md](docs/SECURITY_AUDIT_2026-12-10.md) and
 [docs/SECURITY_AUDIT_2026-12-11.md](docs/SECURITY_AUDIT_2026-12-11.md).
 Report vulnerabilities through [SECURITY.md](SECURITY.md).

@@ -15,6 +15,12 @@ GitHub.
 
 ## [Unreleased]
 
+### Added
+
+- `v0.2.2-pilot-ready`, tagged at `370d598`, where the tag-time audit-record
+  check and the full hosted workflow both pass. It rests on the recorded local
+  audit, not on a `/cso` result.
+
 ### Changed
 
 - The hosted CSO job that required `ANTHROPIC_API_KEY` is gone. The security
