@@ -42,7 +42,7 @@ code and the test suite.
 | Compile gate | `javac` could hang forever | 120 s timeout with a failed report | `test_compile_gate.py` |
 | JUnit gate | A hung JUnit process could hang the gate | Timeout and `OSError` are reported as a failed gate | `test_junit_gate.py` |
 | MCP | `_rule_paragraph` missed nested rules and a warning named one fixed program | Recursive lookup and a program-neutral warning | `test_analyze.py` |
-| Dashboard | An empty snapshot left the previous graph on screen | Destroy the graph before the empty check and show the empty state | manual code review; browser E2E covers the render path |
+| Dashboard | An empty snapshot left the previous graph on screen | Destroy the graph before the empty check and show the empty state | `tests/e2e/test_browser_auth.py::test_browser_empty_graph_clears_the_old_one` |
 
 ## Model claims rejected after triage
 
