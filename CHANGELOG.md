@@ -6,10 +6,23 @@ All notable changes to COBOL X-Ray are recorded here. The format follows
 (`0.2.0rc2`) and tags use the hyphenated form (`v0.2.0-rc.2`).
 
 The project is at **0.2.2**. Hosted CI at `3333be5` passed on Python 3.11, 3.12
-and 3.13; the artifacts are attached to the release. The gstack `/cso` audit runs in CI when
-the `ANTHROPIC_API_KEY` secret exists; without it the job is skipped, not
-failed, so no `/cso` result is claimed. Each version heading links to the commit
-range on GitHub.
+and 3.13; the artifacts are attached to the release. The security audit runs on
+the operator machine with the strongest local model (`qwen3.5:9b` through
+Ollama) and is recorded in `docs/SECURITY_AUDIT_2026-12-12.md` and
+`docs/security/local-audit.json`. The gstack `/cso` audit did not run, and no
+`/cso` result is claimed. Each version heading links to the commit range on
+GitHub.
+
+## [Unreleased]
+
+### Changed
+
+- The hosted CSO job that required `ANTHROPIC_API_KEY` is gone. The security
+  audit is a local-model run on the operator machine, recorded in
+  `docs/security/local-audit.json`; a tag is gated by
+  `scripts/check_audit_record.py`, which fails when an audited file changed.
+- A browser regression test renders an empty graph over a loaded one and
+  requires the old cytoscape instance to be destroyed.
 
 ## [0.2.2] - 2026-12-12
 

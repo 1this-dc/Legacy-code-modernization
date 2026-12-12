@@ -14,9 +14,14 @@ review.** The local suite passes 345 tests with 11 host-limited skips. Hosted CI
 at `3333be5` passed on Python 3.11, 3.12 and 3.13, each reporting 350 passed and
 6 skipped. The wheel and the sdist ship with the release, and CI attests their
 build provenance, so an artifact can be checked with `gh attestation verify
-<file> --repo 1this-dc/Legacy-code-modernization`. The gstack `/cso` audit runs in CI when the
-`ANTHROPIC_API_KEY` secret exists; without it the job is skipped, not passed,
-so no `/cso` result is claimed. Two local sweeps and their triage are in
+<file> --repo 1this-dc/Legacy-code-modernization`. The security audit runs on
+the operator machine with the strongest local model (`qwen3.5:9b` through
+Ollama); the project has no hosted audit credential. The run, its triage and
+the audited file hashes are in
+[docs/SECURITY_AUDIT_2026-12-12.md](docs/SECURITY_AUDIT_2026-12-12.md) and
+[docs/security/local-audit.json](docs/security/local-audit.json), and a release
+tag is gated by `scripts/check_audit_record.py`. The gstack `/cso` audit did
+not run, and no `/cso` result is claimed. Earlier sweeps are in
 [docs/SECURITY_AUDIT_2026-12-10.md](docs/SECURITY_AUDIT_2026-12-10.md) and
 [docs/SECURITY_AUDIT_2026-12-11.md](docs/SECURITY_AUDIT_2026-12-11.md).
 Report vulnerabilities through [SECURITY.md](SECURITY.md).
@@ -285,15 +290,15 @@ gate loudly instead of being downloaded mid-run.
   refuses to start without `--token`. List endpoints are capped at 500 rows per
   page (`limit` up to 1000, `offset`). An audit trail exists (`--audit-log`),
   but retention is an explicit `xray audit prune` rather than a scheduled job.
-- **Host-limited test skips.** Nine tests need symlink privileges that the
+- **Host-limited test skips.** Eleven tests need symlink privileges that the
   current Windows policy denies; they are skipped, not passed. The browser
   suites require Playwright Chromium.
-- **Hosted CI is green; `/cso` is optional.** Three Ubuntu jobs (Python
-  3.11, 3.12 and 3.13) passed at `ca9bb91`: 328 tests passed, 5 skipped, plus the
+- **Hosted CI is green; the audit is local.** Three Ubuntu jobs (Python
+  3.11, 3.12 and 3.13) passed at `3333be5`: 350 tests passed, 6 skipped, plus the
   Maven gate, the JUnit gate, Tier B, the installed-wheel smoke and the browser
-  suite. The `CSO static security audit` job runs when an `ANTHROPIC_API_KEY`
-  repository secret exists; without the secret it is skipped, and no `/cso`
-  result is claimed.
+  suite. The security audit runs on the operator machine with `qwen3.5:9b`; a
+  tag checks `docs/security/local-audit.json` with
+  `scripts/check_audit_record.py`. No `/cso` result is claimed.
 
 ---
 

@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-12",
+  "findings": {
+    "confirmed": 0,
+    "confirmed_high_critical": 0,
+    "critical": 8,
+    "high": 40,
+    "medium": 6,
+    "rejected": 54,
+    "total": 54
+  },
+  "method": "scripts/local_security_audit.py",
+  "model": "qwen3.5:9b",
+  "raw_report": "build/local-cso-1212/report.json",
+  "report": "docs/SECURITY_AUDIT_2026-12-12.md",
+  "sources": {
+    "src/xray/api/app.py": "9640daadd9fd37c7c1081e77f777c179a3bf540b95d713afa7205d565f033b52",
+    "src/xray/api/static/app.js": "5d42d8a9a9e89cdabf1e56d35c8aea745f78645368a45061a974f75961238125",
+    "src/xray/api/static/graph.js": "a02e3c30a20d9e88407f956d71bfb03823fd8bccfbb047a177d1669267ef287f",
+    "src/xray/audit.py": "104ac274a108c14cf4ac89ef53209c1db3384f48f41978a9465c4f934a438c94",
+    "src/xray/cli.py": "cea763599775b59e382d90b900383f0735084cb3485dc0e926e900e4cdd373d7",
+    "src/xray/cobol/parser.py": "b43695f9f0541a7f18348eb7b9130ee5804cf48cd4c931e94073c7abe2993333",
+    "src/xray/cobol/preprocess.py": "e739914fab8491b8074976ce714106da30d479c6848c40c1d8aa4f8cbdf95296",
+    "src/xray/codegen/compile_gate.py": "dfd676a2748ff93eae27b6aa69a755a6469f50a467579c6ffbe923f867f07b9d",
+    "src/xray/codegen/java_emitter.py": "238c092c44b8469bbc29206276eb9d071f9ede91a245bae5510161c69f9aa89d",
+    "src/xray/codegen/naming.py": "b9cee30188a08b4a22425da217feb97e55f0d0d3b2406e08e0058997568d6356",
+    "src/xray/graph/rules.py": "fdba887b9fb98597473f50669f8e5ec62c4131580a4de0a205d386dae57618b5",
+    "src/xray/graph/store.py": "30f037d50888b2c59e151271d70c85894cd1aefbd5afee782aac193771b4fe14",
+    "src/xray/harness/junit_gate.py": "868a7a11617a3f42ed6223e324f71aa8f021664be34410ae0e4002a907c6751d",
+    "src/xray/harness/txnlog.py": "bbccb67c164a945de5ecd6e73d20c7bc83faec7b56fbb4ab19d377f2fa84f9de",
+    "src/xray/ir/interp.py": "90e28d6ab27415b1918c729777b6a2b46f907b61e4e596ff481345ea866d58b1",
+    "src/xray/mcp/auth.py": "d09f1cd6a5b3906c7e5e53426557a24339a410910134a66238787ecac125a9eb",
+    "src/xray/mcp/loader.py": "fb9bd968b66dfb64b961ff27720738f361dd4d8a85cdaf2eba5f3e29e4613969",
+    "src/xray/mcp/metrics.py": "ee494a01d2d31703047fc8c006c9c98a4fa3ba6bd73612ad73df08d8329d0c42",
+    "src/xray/mcp/server.py": "6a5fb871409b42e5f70f882ba4449c46be97f9f923669194b46b03cb1df37585",
+    "src/xray/mcp/service.py": "5e389c45d13a8fb27dcdf459efe62c00df6fe5d265d30aab1ed7e822621ee991",
+    "src/xray/paths.py": "6bfbeb1781be7d585dce2fe89d2a7464a8dd5499b4f813366cfc2cfc25b167ee",
+    "src/xray/pipeline.py": "2def368041e129e06da41d2c523dff4e281ed41cfa45e5663ec5080e34cde122",
+    "src/xray/signing.py": "43502d0a6c9b5ecca4a66740a855b2a60bf0fef29d05e769fc9e788a9a22bd5d",
+    "src/xray/snapshot.py": "97a051523ad033ebc57b8782773560c9325ef7e5b15521cfe881ed4502f0041b",
+    "src/xray/snapshot_schema.py": "ff937ec38b8b4d42d7e5c91d23b5fff1d1fab15c11268f458e96efd62c9720d3"
+  },
+  "status": "triaged",
+  "triage_groups": {
+    "already_contained": 18,
+    "no_exploitable_sink": 26,
+    "operator_owned_inputs": 10
+  }
+}

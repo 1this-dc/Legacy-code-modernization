@@ -69,19 +69,20 @@ claim was accepted without a failing case or a code path that reproduced it.
   and GnuCOBOL 3.3: **345 passed, 11 skipped, 0 failed**. The skips are the
   Windows symlink-privilege cases.
 - Hosted workflow: run 48895520156 at `3333be5` passed on Python 3.11, 3.12
-  and 3.13, each reporting **350 passed, 6 skipped, 0 failed** (Audit
-  credential step passed; the CSO job is skipped without a credential). The
-  artifacts are attached to the `v0.2.2` release.
+  and 3.13, each reporting **350 passed, 6 skipped, 0 failed**. The artifacts
+  are attached to the `v0.2.2` release. A tag now also runs the `Local AI audit
+  record` job, which checks `docs/security/local-audit.json`.
 - Focused regression runs during the review: 37, 46, 52, 69 and the final
   codegen/graph/harness run, all green apart from the missing-JDK gate cases
   that require `JAVA_HOME` and pass in the full environment.
 
 ## Remaining limitations
 
-- `/cso` remains unassessed: the repository has no `ANTHROPIC_API_KEY`, so the
-  CI job is skipped, not passed. A `v0.2.2-pilot-ready` tag stays blocked by
-  policy.
+- The security audit uses the strongest local model (`qwen3.5:9b`), not the
+  hosted `/cso` harness, which needs an Anthropic credential. No `/cso` result
+  is claimed; the local record and its triage are in
+  `docs/SECURITY_AUDIT_2026-12-12.md`.
 - No PyPI project exists; the wheel and sdist ship on the GitHub release.
-- The model sweep is a local screening pass, not an independent audit.
+- The audit is a local model with manual triage, not an independent auditor.
 - The parser remains a deliberately scoped subset of COBOL; `CALL`, DB2, file
   I/O and CICS behavior stay bounded, as documented in the scorecard.

@@ -64,6 +64,17 @@ constructs `OllamaGateway()` for javadoc suggestions; it is off by default
 construction. A failed gateway call raises `LLMUnavailable`; it never falls back
 to a remote service.
 
+## Security audit
+
+The project does not use a hosted audit service or an Anthropic credential.
+The audit runs on the operator machine with the strongest local Ollama model
+(`qwen3.5:9b` by default) through `scripts/local_security_audit.py`. Its
+findings are triaged by hand; the result, the model and a SHA-256 for every
+audited file are stored in `docs/security/local-audit.json`. A release tag
+runs `scripts/check_audit_record.py`, which fails when the record is missing,
+untriaged, or does not match the files in the tagged tree. The gstack `/cso`
+audit is not run, so no `/cso` result is claimed.
+
 ## Data handling
 
 - Analysis runs in-process on the input tree. The snapshot embeds the parsed

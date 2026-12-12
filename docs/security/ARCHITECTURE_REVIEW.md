@@ -26,6 +26,8 @@ Therefore:
   and tests. It is evidence-led but not a CSO report.
 - Installing the gstack distribution and running `/cso --doctor` is the
   prerequisite for a real CSO assessment.
+- The 12 Dec 2026 local-model audit (`docs/SECURITY_AUDIT_2026-12-12.md`) is a
+  separate screening pass. It does not change this section.
 
 ---
 
