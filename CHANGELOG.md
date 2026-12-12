@@ -5,8 +5,8 @@ All notable changes to COBOL X-Ray are recorded here. The format follows
 [PEP 440](https://peps.python.org/pep-0440/) pre-release spellings
 (`0.2.0rc2`) and tags use the hyphenated form (`v0.2.0-rc.2`).
 
-The project is at **0.2.2**. The hosted Linux CI run and the artifacts are
-recorded on the release. The gstack `/cso` audit runs in CI when
+The project is at **0.2.2**. Hosted CI at `3333be5` passed on Python 3.11, 3.12
+and 3.13; the artifacts are attached to the release. The gstack `/cso` audit runs in CI when
 the `ANTHROPIC_API_KEY` secret exists; without it the job is skipped, not
 failed, so no `/cso` result is claimed. Each version heading links to the commit
 range on GitHub.
@@ -17,8 +17,9 @@ A correctness patch from a full-app review with the local `qwen3.5:9b` model
 and manual triage. The snapshot format is unchanged; Java output is regenerated
 with valid class names and contained paths.
 
-The local suite passes **345 tests with 11 host-limited skips**; the hosted
-workflow result is recorded on the release.
+The local suite passes **345 tests with 11 host-limited skips**. Hosted CI at
+`3333be5` passed on Python 3.11, 3.12 and 3.13, each with **350 passed, 6
+skipped, 0 failed**.
 
 ### Fixed
 

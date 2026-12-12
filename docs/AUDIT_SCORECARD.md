@@ -2,11 +2,11 @@
 
 **Verification date:** 11 Dec 2026
 
-**Release:** `0.2.1`, tag `v0.2.1`, published 11 Dec 2026
+**Release:** `0.2.2`, tag `v0.2.2`, published 11 Dec 2026
 
 **Scope:** parser, graph, interpreter, Java emitter, offline Maven and JUnit execution gates, packaging, snapshot signing, spec fidelity, release engineering
 
-**Result:** PASS — 324 passed and 11 host-limited skips locally, 330 passed and 5 skipped on hosted Linux (Python 3.11–3.13); Maven 10/10 (CardDemo) and 26/26 (commercial loan); JUnit 10/10 and 26/26; GnuCOBOL Tier B 12 cases / 26 fields; browser E2E green; `0.2.1` published with both artifacts and a GitHub-signed build-provenance attestation
+**Result:** PASS — 345 passed and 11 host-limited skips locally, 350 passed and 6 skipped on hosted Linux (Python 3.11–3.13 at `3333be5`); Maven 10/10 (CardDemo) and 26/26 (commercial loan); JUnit 10/10 and 26/26; GnuCOBOL Tier B 12 cases / 26 fields; browser E2E green; `0.2.2` published with both artifacts and a GitHub-signed build-provenance attestation
 
 > Supersedes the interim short audit. The older short report's **133 passed / 1 failed / 1 skipped** result and its grades describe the **Before** state.
 
@@ -14,13 +14,13 @@
 
 | Gate | What ran | Result |
 |---|---|---|
-| Full Python suite (local) | `PYTHONPATH=src python -m pytest -o addopts="" -q` with JDK 21 and GnuCOBOL 3.3 on PATH | **324 passed, 11 skipped, 0 failed** (192.06 s) |
-| Full Python suite (hosted) | Three Ubuntu jobs at `c8aa202`, Python 3.11, 3.12 and 3.13 | **330 passed, 5 skipped, 0 failed** on each version |
+| Full Python suite (local) | `PYTHONPATH=src python -m pytest -o addopts="" -q` with JDK 21 and GnuCOBOL 3.3 on PATH | **345 passed, 11 skipped, 0 failed** (157.84 s) |
+| Full Python suite (hosted) | Three Ubuntu jobs at `3333be5`, Python 3.11, 3.12 and 3.13 | **350 passed, 6 skipped, 0 failed** on each version |
 | Maven discovery tests | `tests/codegen/test_maven_gate.py` | **6 passed**, including PATH-less `build/tools` resolution, the explicit override and both corpus gates |
 | Offline Maven Spring Boot gate | `scripts/e2e.py --engine maven` → `mvn -o -B -ntp test` | **BUILD SUCCESS**, Surefire **10/10** (CardDemo) and **26/26** (commercial loan), 0 failures/errors/skips |
 | JUnit execution | `scripts/e2e.py --engine junit` → console launcher 1.10.2 | **10/10** (CardDemo) and **26/26** (commercial loan), 0 failures/errors |
 | Tier B GnuCOBOL oracle | `scripts/tier_b_oracle.py` → `cobc -x -std=default -fstatic-call` per vector | **12 cases / 26 fields**, cobc = hand reference = Python, Maven receipt re-checked |
-| Wheel and sdist | `python -m build --outdir dist` in CI | `cobol_xray-0.2.1-py3-none-any.whl` and `cobol_xray-0.2.1.tar.gz`, each carrying `LICENSE` and `NOTICE`; both install into clean venvs, report `xray 0.2.1`, and pass `twine check`. Sizes and SHA-256 are on the `v0.2.1` release. |
+| Wheel and sdist | `python -m build --outdir dist` in CI | `cobol_xray-0.2.2-py3-none-any.whl` and `cobol_xray-0.2.2.tar.gz`, each carrying `LICENSE` and `NOTICE`; both install into clean venvs, report `xray 0.2.2`, and pass `twine check`. Sizes and SHA-256 are on the `v0.2.2` release. |
 | Build provenance | `actions/attest-build-provenance` on the Python 3.12 job | **created**; the GitHub attestation API returns the bundle for the wheel digest |
 | Installed CLI | `analyze` → `harness emit` → `generate` → `harness verify` → `serve` | 3 programs, 3 services, 2 suites, gate green |
 | Browser E2E | 18 Playwright assertions against the served dashboard | **17 checks pass + 1 informational note**, 0 failures, no console errors; the CI step is green |
@@ -32,7 +32,7 @@
 | Copybook containment | `tests/security/test_sec08_paths.py::test_copybook_reads_cannot_follow_a_symlink_outside_the_tree` | passes on Linux; a symlinked copybook raises `PathEscape` |
 | Atomic graph write | `tests/security/test_sec08_paths.py::test_graph_db_write_replaces_a_symlink_instead_of_following_it` | passes on Linux; the symlink is replaced and the outside file is unchanged |
 
-The 11 local skips are all symlink-privilege tests (`tests/security/test_sec08_paths.py` ×10, `tests/mcp/test_malformed.py` ×1) that this Windows policy denies; the five hosted skips are the remaining host-specific cases. None is a product failure. No test is skipped for Maven: the offline toolchain is present, so both real-Maven integration tests execute.
+The 11 local skips are all symlink-privilege tests (`tests/security/test_sec08_paths.py` ×10, `tests/mcp/test_malformed.py` ×1) that this Windows policy denies; the six hosted skips are the remaining host-specific cases. None is a product failure. No test is skipped for Maven: the offline toolchain is present, so both real-Maven integration tests execute.
 
 ## Audit Scorecard
 
@@ -44,11 +44,39 @@ The 11 local skips are all symlink-privilege tests (`tests/security/test_sec08_p
 | **Java Emitter** | D | **B+** | The emitted project resolves real Spring Boot and JUnit dependencies and both suites execute green under Surefire (`mvn -o test`, 10/10). It is still not a bootable application, and `CALL`, file I/O and DB2 targets remain bounded. |
 | **Packaging** | D | **A−** | Wheel contains package data, both console scripts and runtime dependencies; a fresh venv can analyze, generate, emit, verify and serve. The lock is hashed, an SBOM ships, and CI attests build provenance for the wheel and sdist. The minus is no PyPI project and no container image. |
 | **Spec Fidelity** | D | **B+** | Evidence pack, canonical hash, `no-store`, signed snapshots and evidence, `/api/evidence`, `/api/dead`, `/api/rules`, a dashboard that reads JUnit from signed evidence, and a browser-tested 401 → token → 200 flow. MCP authentication and the JSONL audit trail exist; operating them is opt-in. |
-| **Repo Hygiene** | F | **B** | Committed baseline, a root README, ignore rules and a full CI workflow that runs green on hosted Linux for Python 3.11–3.13. `v0.2.1` is published with both artifacts, attested by CI. The CSO audit is skipped while no credential exists, so it is unassessed, and there is no PyPI project. |
+| **Repo Hygiene** | F | **B** | Committed baseline, a root README, ignore rules and a full CI workflow that runs green on hosted Linux for Python 3.11–3.13. `v0.2.2` is published with both artifacts, attested by CI. The CSO audit is skipped while no credential exists, so it is unassessed, and there is no PyPI project. |
 
-**Overall:** `0.2.1` is a finished, shipped security-hardening patch. Parity is exercised twice — by the Python interpreter and by a real offline Maven build of both generated suites — and the snapshot replays without the COBOL tree. Copybook reads and the `graph.db` write now follow the containment rule. The one gap is an independent `/cso` assessment: the job needs an Anthropic credential that the repository does not have, so CI skips it and no result is claimed. That gap does not block `0.2.1`; it blocks a `v0.2.1-pilot-ready` tag, by policy.
+**Overall:** `0.2.2` is a finished, shipped correctness patch. Parity is exercised twice — by the Python interpreter and by a real offline Maven build of both generated suites — and the snapshot replays without the COBOL tree. Copybook reads and the `graph.db` write now follow the containment rule. The one gap is an independent `/cso` assessment: the job needs an Anthropic credential that the repository does not have, so CI skips it and no result is claimed. That gap does not block `0.2.2`; it blocks a `v0.2.2-pilot-ready` tag, by policy.
 
 ## What changed in this pass
+
+### `0.2.2` (11 Dec 2026)
+
+A correctness patch from a full-app review. The snapshot format is unchanged;
+Java output is regenerated with valid class names and contained paths.
+
+- **Java-safe program names.** A COBOL name such as `MY-PROG` used to produce
+  `MY-PROGService`, which `javac` rejects. `codegen/naming.py` now maps the
+  prefix deterministically and fails loudly on a collision.
+- **Snapshot file paths are accepted.** `generate` and `harness verify` take
+  `.../snapshot.json` as well as the directory and write evidence beside it.
+- **Arithmetic operands are read in the right order.** `SUBTRACT ... FROM`,
+  `MULTIPLY ... BY`, `DIVIDE ... INTO` and `DIVIDE ... BY` no longer treat the
+  preposition as an operand.
+- **Parser edge cases.** `CALL ... USING BY REFERENCE` skips the passing
+  phrase, a wrapped `PROCEDURE DIVISION USING` stays a header, `VALUE ZERO` and
+  `VALUE SPACES` are normalised, and `/` in the indicator area is a page eject.
+- **Nested business rules.** Rules inside IF, EVALUATE and READ are extracted;
+  a target with several rules emits Java overloads instead of dropping all but
+  the first.
+- **Metrics.** The dead-code metric walks EVALUATE arms and follows fall-through
+  and `PERFORM THRU` reachability.
+- **Transaction log.** Replay filters rows by the `PROGRAM` column and reports
+  `TXNLOG_PROGRAM_MISMATCH` when no row matches.
+- **Gates and containment.** `javac` and the JUnit gate have timeouts; MCP
+  `package` is validated and writes stay inside the output directory; the HTTP
+  API removes a rejected snapshot's temporary directory; the dashboard clears
+  the previous graph for an empty snapshot.
 
 ### `0.2.1` (11 Dec 2026)
 
@@ -71,13 +99,13 @@ The 11 local skips are all symlink-privilege tests (`tests/security/test_sec08_p
 ## Remaining limitations
 
 1. ~~**The workflow has never run on a hosted runner.**~~ Resolved 10 Dec 2026: three Ubuntu jobs passed at `ca9bb91` with 328 passed and 5 skipped, and the `v0.2.0-rc.2` pre-release carries both artifacts.
-2. **CSO is not assessed.** The job runs in CI when `ANTHROPIC_API_KEY` exists and is skipped when it does not; no `/cso` result is claimed. Two local sweeps (DeepSeek on 10 Dec, Qwen3.5 on 11 Dec) triaged to no confirmed finding, but they are screening, not `/cso`. Before a `-pilot-ready` tag, add the secret and triage the real report.
+2. **CSO is not assessed.** The job runs in CI when `ANTHROPIC_API_KEY` exists and is skipped when it does not; no `/cso` result is claimed. Three local sweeps (DeepSeek on 10 Dec, Qwen3.5 twice on 11 Dec, including a 100-window full-app pass) triaged to no confirmed finding, but they are screening, not `/cso`. Before a `-pilot-ready` tag, add the secret and triage the real report.
 3. **The Java output is not a bootable Spring Boot application.** It compiles and tests against real dependencies, but it emits service classes and a Maven project, not `@SpringBootApplication`, controllers or runtime wiring.
 4. **The Maven repository must be seeded online once.** The gate itself never downloads, but an air-gapped host needs a pre-populated `build/tools/m2` (or `XRAY_MAVEN_REPO`).
 5. **Two fixture corpora, not an estate.** CardDemo plus the five-program commercial-loan corpus exercise `CALL`, `COMP-3` and level-88 flags, and the Tier B oracle runs wherever `cobc` is installed; DB2, file I/O and JCL stay inventory-level, so there is still no estate-scale evidence.
 6. **`GO TO`, `CALL`, file I/O and DB2 are bounded.** CICS is out of scope and reported; `EXEC SQL` is inventoried but not executed; JCL/VSAM/QSAM/GDG are inventory-level only.
 7. **Security controls exist; operating them is still the operator's job.** MCP `streamable-http` refuses to start without a bearer token, API and MCP calls can append a structured JSONL trail (token fingerprint only), `xray audit prune` applies retention atomically, and list endpoints cap at 1000 rows with `Link` pagination. What remains is policy: dashboard bearer auth is opt-in, the trail is written only when `--audit-log` is configured, and nothing schedules pruning.
-8. **Eleven tests are host-limited.** Windows symlink policy denies the privilege those tests need, so they skip rather than pass; the two new containment tests run in CI.
+8. **Eleven tests are host-limited.** Windows symlink policy denies the privilege those tests need, so they skip rather than pass; the two containment tests run in CI, where the hosted jobs skip six.
 
 ## Reproduction
 
@@ -91,17 +119,18 @@ python scripts/e2e.py --engine junit \
 python -m pip wheel . --no-deps --wheel-dir dist
 ```
 
-Latest artifacts: `build/e2e-maven.log`, the Maven-mode pack in `build/snap/`, the preserved JUnit-mode pack in `build/snap.junit-backup/`, and the `0.2.1` wheel and sdist attached to the `v0.2.1` release.
+Latest artifacts: `build/e2e-maven.log`, the Maven-mode pack in `build/snap/`, the preserved JUnit-mode pack in `build/snap.junit-backup/`, and the `0.2.2` wheel and sdist attached to the `v0.2.2` release.
 
 ## Recommended upgrades
 
-**Release verdict:** the `0.2.1` release is technically credible: the build, test, provenance and signature claims are measured rather than asserted. Two local sweeps raised 24 and 41 claims respectively; triage confirmed none, and verifying the copybook claims found one real containment gap that `0.2.1` fixes. Independent `/cso` assessment is still outstanding: the job is skipped without the repository secret, so no audit result is claimed. That is the only open security item, and it is optional for `0.2.1`.
+**Release verdict:** the `0.2.2` release is technically credible: the build, test, provenance and signature claims are measured rather than asserted. Three local sweeps raised 24, 41 and 73 claims respectively; triage confirmed none, and verifying them found real defects that `0.2.1` and `0.2.2` fix. Independent `/cso` assessment is still outstanding: the job is skipped without the repository secret, so no audit result is claimed. That is the only open security item, and it is optional for `0.2.2`.
 
 | Priority | Upgrade | Why it matters | Effort |
 |---|---|---|---|
 | ✅ | ~~Run the full workflow on a hosted Linux runner~~ — **done 10 Dec 2026** | Three Ubuntu jobs passed at `ca9bb91`: 328 passed, 5 skipped, Maven 10/10, JUnit 26/26, Tier B 12 cases / 26 fields, wheel and sdist smoke, browser E2E. | — |
 | ✅ | ~~Run the full workflow at `0.2.1`~~ — **done 11 Dec 2026** | Three Ubuntu jobs at `c8aa202`: 330 passed, 5 skipped, Maven and JUnit green, Tier B 12/26, wheel and sdist smoke, provenance attestation created. | — |
-| P1 | Assess `/cso` against the release commit | Optional for `0.2.1`; an unassessed security review blocks any pilot tag, by policy. | M |
+| ✅ | ~~Run the full workflow at `0.2.2`~~ — **done 11 Dec 2026** | Three Ubuntu jobs at `3333be5`: 350 passed, 6 skipped, Maven and JUnit green, Tier B 12/26, wheel and sdist smoke, provenance attestation created. | — |
+| P1 | Assess `/cso` against the release commit | Optional for `0.2.2`; an unassessed security review blocks any pilot tag, by policy. | M |
 | P1 | ~~Add an estate corpus or the GnuCOBOL Tier B oracle~~ — **done (Recommendation 7)** | Five-program commercial corpus (12 cases / 26 fields), exact-count gates in `scripts/e2e.py`, and a `cobc` parity oracle wired into CI. | — |
 | P1 | ~~Authenticate MCP and add audit/retention controls~~ — **done 8 Dec 2026** | MCP `streamable-http` requires `--token`/`XRAY_MCP_TOKEN`; API and MCP calls can write a JSONL audit trail; `xray audit prune` applies retention atomically; list caps and pagination are in place. | — |
 | ✅ | ~~Add signed wheel or container provenance~~ — **done 11 Dec 2026** | CI attests the wheel and sdist with `actions/attest-build-provenance`; the attestation API returns the bundle for the wheel digest. A container image and PyPI publication are still absent. | — |
@@ -121,7 +150,8 @@ The deterministic no-LLM path, explicit `RoundingMode` on every receiver, hand-a
 - **Local sweep (10 Dec 2026):** `deepseek-r1:8b` reviewed 32 windows over the 12 security-relevant files. 9 High and 15 Medium claims, 0 confirmed after triage; no code change, so `0.2.0` kept its artifacts.
 - **Local sweep (11 Dec 2026):** `qwen3.5:9b` reviewed 47 windows over 16 files, including the COBOL parser and preprocessor. 3 Critical, 35 High and 3 Medium claims, 0 confirmed; one real copybook-symlink gap found during triage and fixed in `0.2.1`.
 - **v0.2.1 (11 Dec 2026):** security-hardening patch. Copybook containment, atomic `graph.db`, CI build provenance, aligned docs. Hosted CI green on Python 3.11–3.13 (330 passed, 5 skipped); both artifacts attached and attested. `/cso` still unassessed.
-- **v0.2.1-pilot-ready is blocked.** The hosted CI condition is met. Recreate the tag only after a `/cso` audit against the release commit completes with findings triaged. The earlier `-pilot-ready` tag was deleted for exactly this reason; do not recreate it early.
+- **v0.2.2 (11 Dec 2026):** correctness patch from the full-app review. Java-safe program names, arithmetic operand order, nested business rules, parser edge cases, transaction-log filtering, gate timeouts and write containment. Hosted CI green on Python 3.11–3.13 (350 passed, 6 skipped); both artifacts attached and attested. `/cso` still unassessed.
+- **v0.2.2-pilot-ready is blocked.** The hosted CI condition is met. Recreate the tag only after a `/cso` audit against the release commit completes with findings triaged. The earlier `-pilot-ready` tag was deleted for exactly this reason; do not recreate it early.
 - **v0.3.0 (production-candidate):** estate corpus, scheduled audit retention, a container image with provenance, PyPI publication and bootable Spring Boot output.
 - **Estate proof (partially delivered):** the commercial-loan corpus covers `CALL` across five programs; DB2 and file I/O paths are still required before any claim beyond the shipped fixtures.
 
@@ -137,25 +167,25 @@ Verified 4 Dec 2026 with GnuCOBOL 3.3-dev (user-scope Windows install) and the o
 
 ## Pre-ship gate — closed 11 Dec 2026
 
-Re-checked against `HEAD` after the 11 Dec hardening. Packaging, versioning, CLI, security and docs look like a release, and the hosted CI run is green. The CSO audit is the one open item; it is optional for `0.2.1` and required before a pilot tag.
+Re-checked against `HEAD` after the 11 Dec review. Packaging, versioning, CLI, security and docs look like a release, and the hosted CI run is green. The CSO audit is the one open item; it is optional for `0.2.2` and required before a pilot tag.
 
 | # | Blocker | Evidence | Action |
 |---|---|---|---|
-| ✅ | **Hosted CI — resolved 11 Dec 2026** | Three Ubuntu jobs at `c8aa202` (Python 3.11, 3.12, 3.13) passed: 330 passed / 5 skipped, Maven and JUnit green, Tier B `cases=12 fields=26`, wheel and sdist install smoke, browser E2E, provenance attestation. | None. The `CSO static security audit` job is skipped while `ANTHROPIC_API_KEY` is absent; it runs and fails closed when the secret exists. |
-| ⚠️ | **Local security sweeps — 10 and 11 Dec 2026** | `deepseek-r1:8b` raised 9 High and 15 Medium claims; `qwen3.5:9b` raised 3 Critical, 35 High and 3 Medium. Manual triage confirmed no model finding; verifying the copybook claims found a real symlink gap, fixed in `0.2.1`. Records: `docs/SECURITY_AUDIT_2026-12-10.md`, `docs/SECURITY_AUDIT_2026-12-11.md`. | Screening only. `/cso` remains unassessed until `ANTHROPIC_API_KEY` exists; the CI job is skipped, not passed, until then. |
-| ✅ | **License — resolved 5 Dec 2026** | `LICENSE` (Apache-2.0, 11,358 bytes) and `NOTICE` are in the tree; `pyproject.toml` sets `license = "Apache-2.0"` and `license-files = ["LICENSE", "NOTICE"]`. The wheel ships `dist-info/licenses/LICENSE` and `dist-info/licenses/NOTICE`, the sdist carries both at its root, and the metadata reports `License-Expression: Apache-2.0`, `Author: Robert Hoffmann` and `Version: 0.2.1`. | None. Keep `license-files` in sync if the license ever changes. |
-| ✅ | **Version — released 11 Dec 2026** | `pyproject.toml`, `pipeline.VERSION`, `snapshot.VERSION` and the SBOM root all say `0.2.1`; a guard test keeps them equal. The installed wheel reports `xray 0.2.1`. | The `v0.2.1` tag is published. Bump all four copies and the changelog together for the next release. |
-| ✅ | **Distribution — published 11 Dec 2026** | `dist/` holds `cobol_xray-0.2.1-py3-none-any.whl` and `cobol_xray-0.2.1.tar.gz`, built by CI from the release commit, smoke-installed, checked with `twine check`, attested with build provenance and attached to the `v0.2.1` release. | Rebuild and re-attest for the next version. |
+| ✅ | **Hosted CI — resolved 11 Dec 2026** | Three Ubuntu jobs at `3333be5` (Python 3.11, 3.12, 3.13) passed: 350 passed / 6 skipped, Maven and JUnit green, Tier B `cases=12 fields=26`, wheel and sdist install smoke, browser E2E, provenance attestation. | None. The `CSO static security audit` job is skipped while `ANTHROPIC_API_KEY` is absent; it runs and fails closed when the secret exists. |
+| ⚠️ | **Local security sweeps — 10 and 11 Dec 2026** | `deepseek-r1:8b` raised 9 High and 15 Medium claims; `qwen3.5:9b` raised 3 Critical, 35 High and 3 Medium, and the full-app sweep raised 73 findings over 100 windows. Manual triage confirmed no model finding, but it found real defects: a symlink gap fixed in `0.2.1`, and the 0.2.2 correctness bugs. Records: `docs/SECURITY_AUDIT_2026-12-10.md`, `docs/SECURITY_AUDIT_2026-12-11.md`. | Screening only. `/cso` remains unassessed until `ANTHROPIC_API_KEY` exists; the CI job is skipped, not passed, until then. |
+| ✅ | **License — resolved 5 Dec 2026** | `LICENSE` (Apache-2.0, 11,358 bytes) and `NOTICE` are in the tree; `pyproject.toml` sets `license = "Apache-2.0"` and `license-files = ["LICENSE", "NOTICE"]`. The wheel ships `dist-info/licenses/LICENSE` and `dist-info/licenses/NOTICE`, the sdist carries both at its root, and the metadata reports `License-Expression: Apache-2.0`, `Author: Robert Hoffmann` and `Version: 0.2.2`. | None. Keep `license-files` in sync if the license ever changes. |
+| ✅ | **Version — released 11 Dec 2026** | `pyproject.toml`, `pipeline.VERSION`, `snapshot.VERSION` and the SBOM root all say `0.2.2`; a guard test keeps them equal. The installed wheel reports `xray 0.2.2`. | The `v0.2.2` tag is published. Bump all four copies and the changelog together for the next release. |
+| ✅ | **Distribution — published 11 Dec 2026** | `dist/` holds `cobol_xray-0.2.2-py3-none-any.whl` and `cobol_xray-0.2.2.tar.gz`, built by CI from the release commit, smoke-installed, checked with `twine check`, attested with build provenance and attached to the `v0.2.2` release. | Rebuild and re-attest for the next version. |
 
 ### Recommended before shipping
 
 - **Package URLs are now published.** `[project.urls]` points at `github.com/1this-dc/Legacy-code-modernization` (homepage, repository, issues, changelog); the wheel metadata carries them.
 - **`xray --version` now reports the installed distribution** (with a `0.0.0+unknown` fallback for a bare source checkout), covered by `tests/cli/test_version.py`.
-- **CI runs Python 3.11, 3.12 and 3.13.** All three matrix jobs passed at `c8aa202`, so `requires-python = ">=3.11"` is measured rather than claimed.
+- **CI runs Python 3.11, 3.12 and 3.13.** All three matrix jobs passed at `3333be5`, so `requires-python = ">=3.11"` is measured rather than claimed.
 - **The wheel and the sdist are both built and smoke-installed in CI**, and the build is attested.
 - **`SECURITY.md`, `CHANGELOG.md` and `CONTRIBUTING.md` all exist.** The earlier note that the last two were absent is obsolete.
 - **The network boundary is documented** in `SECURITY.md`. `xray generate` is offline by construction, and the only gateway constructor is the MCP `refactor_module` tool with `llm="local"`, whose endpoint must be loopback.
 - **Tier B on Linux is proven.** CI runs GnuCOBOL 3.2.0 and reports `cases=12 fields=26`; the local oracle runs on GnuCOBOL 3.3-dev for Windows.
 - **PyPI is still absent.** Installing from the GitHub release works, but `pip install cobol-xray` does not resolve yet.
 
-**Ship checklist:** license and NOTICE shipped in the wheel and sdist (done) → version set to `0.2.1` with runtime constants and SBOM in sync (done) → distribution built by CI and smoke-installed (done) → `twine check` passed (done) → `verify` green on Linux at `c8aa202` (done 11 Dec 2026) → build provenance attested (done) → `v0.2.1` tagged and published with both artifacts (done) → CSO job skips without a credential and runs with one (done 11 Dec 2026; still unassessed). Everything else on this page is post-0.2.1 work.
+**Ship checklist:** license and NOTICE shipped in the wheel and sdist (done) → version set to `0.2.2` with runtime constants and SBOM in sync (done) → distribution built by CI and smoke-installed (done) → `twine check` passed (done) → `verify` green on Linux at `3333be5` (done 11 Dec 2026) → build provenance attested (done) → `v0.2.2` tagged and published with both artifacts (done) → CSO job skips without a credential and runs with one (done 11 Dec 2026; still unassessed). Everything else on this page is post-0.2.2 work.

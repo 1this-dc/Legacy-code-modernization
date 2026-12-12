@@ -15,10 +15,11 @@ code and the test suite.
   graph and async boot paths.
 - Ran the full suite with JDK 21 and GnuCOBOL 3.3 on PATH, then the focused
   regression tests for every change.
-- Used `qwen3.5:9b` as a screening pass over source windows. The sweep could
-  not read the minified `cytoscape.min.js` (the request exceeded the model
-  context), so that vendor file is excluded. Its useful output was triaged
-  claim by claim; most claims did not survive contact with the code.
+- Used `qwen3.5:9b` as a screening pass over source windows. The final sweep
+  covered 100 windows and raised 73 findings; none survived triage. The sweep
+  could not read the minified `cytoscape.min.js` (the request exceeded the
+  model context), so that vendor file is excluded. Its useful output was
+  triaged claim by claim.
 
 ## Confirmed bugs fixed in `0.2.2`
 
@@ -67,7 +68,10 @@ claim was accepted without a failing case or a code path that reproduced it.
 - Local suite: `PYTHONPATH=src python -m pytest -o addopts="" -q` with JDK 21
   and GnuCOBOL 3.3: **345 passed, 11 skipped, 0 failed**. The skips are the
   Windows symlink-privilege cases.
-- Hosted workflow: recorded on the `v0.2.2` release after the push.
+- Hosted workflow: run 48895520156 at `3333be5` passed on Python 3.11, 3.12
+  and 3.13, each reporting **350 passed, 6 skipped, 0 failed** (Audit
+  credential step passed; the CSO job is skipped without a credential). The
+  artifacts are attached to the `v0.2.2` release.
 - Focused regression runs during the review: 37, 46, 52, 69 and the final
   codegen/graph/harness run, all green apart from the missing-JDK gate cases
   that require `JAVA_HOME` and pass in the full environment.

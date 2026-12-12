@@ -10,10 +10,11 @@ artifact is hashed, and the snapshot alone is enough to regenerate and re-test
 the Java output after the original COBOL tree is gone.
 
 **Release status: `0.2.2` (tag `v0.2.2`), a correctness patch from a full-app
-review.** The local suite passes 345 tests with 11 host-limited skips, and the
-wheel and the sdist ship with the release after the hosted workflow passes. CI attests their build provenance, so an artifact can be
-checked with `gh attestation verify <file> --repo
-1this-dc/Legacy-code-modernization`. The gstack `/cso` audit runs in CI when the
+review.** The local suite passes 345 tests with 11 host-limited skips. Hosted CI
+at `3333be5` passed on Python 3.11, 3.12 and 3.13, each reporting 350 passed and
+6 skipped. The wheel and the sdist ship with the release, and CI attests their
+build provenance, so an artifact can be checked with `gh attestation verify
+<file> --repo 1this-dc/Legacy-code-modernization`. The gstack `/cso` audit runs in CI when the
 `ANTHROPIC_API_KEY` secret exists; without it the job is skipped, not passed,
 so no `/cso` result is claimed. Two local sweeps and their triage are in
 [docs/SECURITY_AUDIT_2026-12-10.md](docs/SECURITY_AUDIT_2026-12-10.md) and
