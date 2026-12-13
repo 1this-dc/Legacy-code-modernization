@@ -101,9 +101,18 @@ jobs:
           python -m xray analyze fixtures/carddemo --out build/maven-warm/snap
           python -m xray harness emit --snapshot build/maven-warm/snap --out build/maven-warm/java
           python -m xray generate --snapshot build/maven-warm/snap --out build/maven-warm/java
-          build/tools/apache-maven-${MAVEN_VERSION}/bin/mvn -B -ntp \
-            -Dmaven.repo.local="$PWD/build/tools/m2" \
-            -f build/maven-warm/java/pom.xml test
+          # Maven Central drops a connection now and then; warm the repository
+          # with retries so a transient download cannot fail the job.
+          for attempt in 1 2 3; do
+            build/tools/apache-maven-${MAVEN_VERSION}/bin/mvn -B -ntp \
+              -Dmaven.repo.local="$PWD/build/tools/m2" \
+              -Dmaven.wagon.http.retryHandler.count=5 \
+              -Dmaven.wagon.httpconnectionManager.ttlSeconds=120 \
+              -f build/maven-warm/java/pom.xml test && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "warm attempt $attempt failed; retrying"
+            sleep 15
+          done
 
       - name: Install Playwright Chromium
         run: python -m playwright install --with-deps chromium
