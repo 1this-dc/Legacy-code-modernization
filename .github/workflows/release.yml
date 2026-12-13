@@ -65,10 +65,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # generate-notes writes the release page; the fallback makes a rerun
         # idempotent instead of failing on an existing release.
+        # This job has no checkout, so every call names the repository.
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
             --title "COBOL X-Ray $GITHUB_REF_NAME" --generate-notes \
-            || gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            || gh release upload "$GITHUB_REF_NAME" dist/* \
+                 --repo "$GITHUB_REPOSITORY" --clobber
 
   publish:
     name: Publish to PyPI

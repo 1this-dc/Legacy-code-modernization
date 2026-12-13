@@ -52,8 +52,10 @@ jobs:
             gh release download "$tag" --dir dist \
               --pattern "*.whl" --pattern "*.tar.gz" --clobber >/dev/null 2>&1 || true
           done
-          if ! ls dist/*.whl >/dev/null 2>&1; then
-            # No release yet: publish from this tree, without provenance.
+          current="$(python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")"
+          if ! ls "dist/cobol_xray-$current-"* >/dev/null 2>&1; then
+            # The current version has no release file yet: build it here, but
+            # it carries no build provenance until a release publishes it.
             python -m build --outdir dist
           fi
           ls -l dist
