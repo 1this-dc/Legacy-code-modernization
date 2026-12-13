@@ -62,8 +62,9 @@ python -m pip config set global.extra-index-url https://1this-dc.github.io/Legac
 python -m pip install cobol-xray
 ```
 
-The index serves the `0.2.2` wheel and sdist from the GitHub release, and each
-file link carries its SHA-256, so pip checks the download.
+The index serves every released version, `0.3.0` included, from the GitHub
+releases. Each file link carries its SHA-256, so pip checks the download. The
+`v0.3.0` release page has the same wheel and sdist for a manual download.
 
 From a checkout instead:
 
