@@ -48,6 +48,9 @@ jobs:
   publish:
     name: Publish to PyPI
     needs: build
+    # PyPI has no trusted publisher yet. Set this repository variable only
+    # after the pending publisher exists, or every tag run goes red.
+    if: vars.PYPI_PUBLISH == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
