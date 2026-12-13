@@ -3,6 +3,8 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # Lets the operator publish from the default branch without re-tagging.
+  workflow_dispatch:
 
 permissions:
   contents: read
