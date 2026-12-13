@@ -41,6 +41,11 @@ XRAY_AUDIT_TARGETS=src/xray/cli.py,src/xray/demo.py \
 
 ## Triage
 
+A second pass over the final `demo.py` reviewed 1 window after the toolchain-skip fix
+and raised 1 Medium claim: `json.loads` reads `snapshot.json`. The file is written by
+the preceding `analyze` call in the same process, not by an attacker, and `json`
+resolves no class from input. Rejected.
+
 | # | Claim | Resolution |
 |---|---|---|
 | 1 | `--out` on `analyze` and `export` allows path traversal | `--out` is the operator's own destination on the command line, not a request field. The tool writes where its user tells it to; earlier sweeps already triaged the same class as operator-owned. Rejected. |

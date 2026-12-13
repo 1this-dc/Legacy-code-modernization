@@ -40,3 +40,26 @@ def test_the_demo_corpus_ships_with_the_package(tmp_path):
     root = corpus_root()
     assert (root / "cobol" / "INTEREST.cbl").is_file()
     assert (root / "expected" / "parity_vectors.csv").is_file()
+
+
+def test_demo_reports_a_missing_test_toolchain_as_a_skip(tmp_path, monkeypatch, capsys):
+    import xray.demo as demo
+
+    monkeypatch.setattr(demo, "find_maven", lambda: None)
+    monkeypatch.setattr(demo, "find_maven_repo", lambda: None)
+    monkeypatch.setattr(
+        demo.pipeline,
+        "build_gate",
+        lambda *args, **kwargs: {
+            "mode": "unavailable",
+            "ok": False,
+            "detail": "no launcher; more text after the semicolon",
+            "tests": 0,
+            "failures": 0,
+        },
+    )
+
+    assert demo.run(tmp_path / "demo", engine="auto") == 0
+    printed = capsys.readouterr().out
+    assert "verify         skipped: no launcher" in printed
+    assert "more text after the semicolon" not in printed

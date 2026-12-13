@@ -73,6 +73,12 @@ def run(out: Path, engine: str = "auto") -> int:
         except Exception as exc:  # a missing JUnit jar is not a product failure
             print(f"verify         skipped: {exc}")
             return 0
+    if report.get("mode") == "unavailable":
+        # No Maven repository and no JUnit jar: the demo stops after javac
+        # instead of reporting a product failure it cannot prove.
+        reason = str(report.get("detail", "")).split(";")[0].strip()
+        print(f"verify         skipped: {reason}")
+        return 0
     print(
         f"verify         engine={report['mode']} ok={report['ok']} "
         f"tests={report['tests']} failures={report['failures']}"
