@@ -43,6 +43,28 @@ Report vulnerabilities through [SECURITY.md](SECURITY.md).
 
 ### Install
 
+PyPI has no project for this package yet. The repository publishes its own
+index on GitHub Pages, so pip installs it by name with no account:
+
+```bash
+python -m pip install \
+  --index-url https://1this-dc.github.io/Legacy-code-modernization/simple/ \
+  --extra-index-url https://pypi.org/simple/ cobol-xray
+```
+
+To use the short name for later installs, add the index to your pip settings
+once, then install normally:
+
+```bash
+python -m pip config set global.extra-index-url https://1this-dc.github.io/Legacy-code-modernization/simple/
+python -m pip install cobol-xray
+```
+
+The index serves the `0.2.2` wheel and sdist from the GitHub release, and each
+file link carries its SHA-256, so pip checks the download.
+
+From a checkout instead:
+
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
