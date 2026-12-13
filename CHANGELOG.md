@@ -5,24 +5,41 @@ All notable changes to COBOL X-Ray are recorded here. The format follows
 [PEP 440](https://peps.python.org/pep-0440/) pre-release spellings
 (`0.2.0rc2`) and tags use the hyphenated form (`v0.2.0-rc.2`).
 
-The project is at **0.2.2**. Hosted CI at `3333be5` passed on Python 3.11, 3.12
-and 3.13; the artifacts are attached to the release. The security audit runs on
-the operator machine with the strongest local model (`qwen3.5:9b` through
-Ollama) and is recorded in `docs/SECURITY_AUDIT_2026-12-12.md` and
-`docs/security/local-audit.json`. The gstack `/cso` audit did not run, and no
-`/cso` result is claimed. Each version heading links to the commit range on
-GitHub.
+The project is at **1.0.0**. Hosted CI passed on Python 3.11, 3.12 and 3.13 at
+`3333be5`; every later release is attached to its tag and serves from the
+project index. The security audit runs on the operator machine with the
+strongest local model (`qwen3.5:9b` through Ollama) and is recorded in
+`docs/security/local-audit.json` and the dated reports under `docs/`. The
+gstack `/cso` audit did not run, and no `/cso` result is claimed. Each version
+heading links to the commit range on GitHub.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-13
+
+The first stable release: one command runs the product, one image runs the
+product, and the install needs no PyPI account.
 
 ### Added
 
-- `v0.2.2-pilot-ready`, tagged at `370d598`, where the tag-time audit-record
-  check and the full hosted workflow both pass. It rests on the recorded local
-  audit, not on a `/cso` result.
+- `xray demo`: analyzes a corpus bundled in the wheel, generates the Java,
+  emits the JUnit suite, compiles with `javac`, and runs the suite when an
+  offline Maven repository or a JUnit console jar is present. It prints each
+  step and exits non-zero at the first failure.
+- A `Dockerfile`: `docker build -t cobol-xray .` builds a JDK 21 image whose
+  default command is the demo. The container runs as a non-root user and uses
+  `/work` as its home.
+- `docs/BUYER_GUIDE.md`: what 1.0 ships, how to try it, how it proves its work,
+  and what it does not do.
+- Tests for the demo: the pipeline, a rerun into the same directory, and the
+  packaged corpus.
 
 ### Changed
 
+- The package metadata says `Development Status :: 5 - Production/Stable`.
+- A tag creates the GitHub release with the wheel and the sdist, and the index
+  workflow publishes from the default branch, because the `github-pages`
+  environment rejects a tag deployment. The index keeps every older version.
+- The PyPI publish job waits for the `PYPI_PUBLISH` repository variable; the
+  project installs from its own PEP 503 index instead.
 - The hosted CSO job that required `ANTHROPIC_API_KEY` is gone. The security
   audit is a local-model run on the operator machine, recorded in
   `docs/security/local-audit.json`; a tag is gated by

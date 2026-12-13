@@ -1,0 +1,4 @@
+program,case_id,input,records,db,expected,java_inputs
+INTEREST,D1,PRINCIPAL=1000.00 RATE=0.0500,{},{},"{""WS-INTEREST"":""50.00""}","{""WS-PRINCIPAL"":""1000.00"",""WS-RATE"":""0.05""}"
+INTEREST,D2,PRINCIPAL=2500.00 RATE=0.0750,{},{},"{""WS-INTEREST"":""187.50""}","{""WS-PRINCIPAL"":""2500.00"",""WS-RATE"":""0.075""}"
+INTEREST,D3,PRINCIPAL=200.00 RATE=0.1250,{},{},"{""WS-INTEREST"":""25.00""}","{""WS-PRINCIPAL"":""200.00"",""WS-RATE"":""0.125""}"

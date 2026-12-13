@@ -33,7 +33,7 @@ from xray.snapshot_schema import (
     validate_snapshot,
 )
 
-VERSION = "0.3.0"
+VERSION = "1.0.0"
 
 _GATE_FIELDS = (
     "mode",

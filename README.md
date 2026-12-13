@@ -9,11 +9,12 @@ The pipeline is deterministic: no model calls are required, every generated
 artifact is hashed, and the snapshot alone is enough to regenerate and re-test
 the Java output after the original COBOL tree is gone.
 
-**Release status: `0.3.0` (tag `v0.3.0`).** The generated Maven project is a
-runnable Spring Boot service: it carries a `@SpringBootApplication` entry point
-and a `/health` endpoint that lists the migrated service beans. The `0.2.2`
-correctness patch passed 350 tests with 6 skips on hosted CI at `3333be5` for
-Python 3.11, 3.12 and 3.13. Wheel and sdist ship with the release, and CI
+**Release status: `1.0.0` (tag `v1.0.0`), the first stable release.** It adds
+`xray demo`, a `Dockerfile`, a buyer guide and a container-ready install on top
+of `0.3.0`, whose generated Maven project is a runnable Spring Boot service
+with a `@SpringBootApplication` entry point and a `/health` endpoint that lists
+the migrated service beans. The `0.2.2` correctness patch passed 350 tests with
+6 skips on hosted CI at `3333be5` for Python 3.11, 3.12 and 3.13. Wheel and sdist ship with the release, and CI
 attests their build provenance, so an artifact can be checked with `gh
 attestation verify <file> --repo 1this-dc/Legacy-code-modernization`. The
 security audit runs on the operator machine with the strongest local model
@@ -21,8 +22,10 @@ security audit runs on the operator machine with the strongest local model
 full run, its triage and the audited file hashes are in
 [docs/SECURITY_AUDIT_2026-12-12.md](docs/SECURITY_AUDIT_2026-12-12.md), the
 `0.3.0` delta is in
-[docs/SECURITY_AUDIT_2026-12-13.md](docs/SECURITY_AUDIT_2026-12-13.md), and a
-release tag is gated by `scripts/check_audit_record.py`. The
+[docs/SECURITY_AUDIT_2026-12-13.md](docs/SECURITY_AUDIT_2026-12-13.md), the
+`1.0.0` delta is in
+[docs/SECURITY_AUDIT_2026-12-13_1.0.md](docs/SECURITY_AUDIT_2026-12-13_1.0.md),
+and a release tag is gated by `scripts/check_audit_record.py`. The
 `v0.2.2-pilot-ready` tag points at the audited commit `370d598`; it rests on
 the local audit, not on a `/cso` result. The gstack `/cso` audit did not run, and no `/cso` result is
 claimed. Earlier sweeps are in
@@ -43,6 +46,20 @@ Report vulnerabilities through [SECURITY.md](SECURITY.md).
   [Build gates](#build-gates-engine-maven-vs-engine-junit).
 - Optional: Playwright Chromium for the browser E2E.
 
+### See it work
+
+After the install below, one command runs the whole pipeline on a corpus that
+ships inside the package: analyze, generate, emit, `javac`, and the test suite
+when the offline Maven toolchain is present.
+
+```bash
+xray demo
+```
+
+Docker users can skip the install: `docker build -t cobol-xray .` then
+`docker run --rm cobol-xray`. The buyer guide is
+[docs/BUYER_GUIDE.md](docs/BUYER_GUIDE.md).
+
 ### Install
 
 PyPI has no project for this package yet. The repository publishes its own
@@ -62,7 +79,7 @@ python -m pip config set global.extra-index-url https://1this-dc.github.io/Legac
 python -m pip install cobol-xray
 ```
 
-The index serves every released version, `0.3.0` included, from the GitHub
+The index serves every released version, `1.0.0` included, from the GitHub
 releases. Each file link carries its SHA-256, so pip checks the download. The
 `v0.3.0` release page has the same wheel and sdist for a manual download.
 
@@ -111,6 +128,7 @@ curl http://127.0.0.1:8080/health
 
 | Command | Purpose |
 |---|---|
+| `xray demo [--out <dir>]` | Analyze, generate, compile and test the bundled corpus. |
 | `xray analyze <path> --out <dir>` | Parse a COBOL tree into `snapshot.json`, `graph.db`, `evidence.json`, `SHA256`. |
 | `xray harness emit --snapshot <dir> --out <dir>` | Write the generated `*EquivalenceTest` suites. |
 | `xray generate --snapshot <dir> --out <dir>` | Emit the runnable Spring Boot Maven project and service classes. |

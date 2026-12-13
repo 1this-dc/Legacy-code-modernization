@@ -53,6 +53,11 @@ def main(argv: list[str] | None = None) -> int:
     generate.add_argument("--signing-key", default=os.environ.get("XRAY_SIGNING_KEY") or None,
                           help="local keyfile used to verify the snapshot and re-sign evidence")
 
+    demo = sub.add_parser("demo", help="analyze, generate and compile the built-in corpus")
+    demo.add_argument("--out", default="xray-demo", help="working directory for the demo")
+    demo.add_argument("--engine", choices=["auto", "maven", "junit"], default="auto",
+                      help="verify engine for the demo run")
+
     export = sub.add_parser("export", help="write a portable snapshot ZIP")
     export.add_argument("--snapshot", required=True)
     export.add_argument("--out", required=True, help="destination .zip archive")
@@ -132,6 +137,11 @@ def main(argv: list[str] | None = None) -> int:
         for path in written:
             print(f"service: {path}")
         return 0
+
+    if args.command == "demo":
+        from xray.demo import run as run_demo
+
+        return run_demo(Path(args.out), engine=args.engine)
 
     if args.command == "export":
         from xray.portable import export_archive

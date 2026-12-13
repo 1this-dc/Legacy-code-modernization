@@ -4,15 +4,15 @@
     "confirmed": 0,
     "confirmed_high_critical": 0,
     "critical": 12,
-    "high": 45,
-    "medium": 8,
-    "rejected": 65,
-    "total": 65
+    "high": 46,
+    "medium": 9,
+    "rejected": 67,
+    "total": 67
   },
   "method": "scripts/local_security_audit.py",
   "model": "qwen3.5:9b",
-  "raw_report": "build/local-audit-1213/report.json",
-  "report": "docs/SECURITY_AUDIT_2026-12-13.md",
+  "raw_report": "build/local-audit-110/report.json",
+  "report": "docs/SECURITY_AUDIT_2026-12-13_1.0.md",
   "runs": [
     {
       "claims": 54,
@@ -37,6 +37,21 @@
       "medium": 2,
       "report": "docs/SECURITY_AUDIT_2026-12-13.md",
       "windows": 13
+    },
+    {
+      "changed": [
+        "src/xray/cli.py",
+        "src/xray/demo.py"
+      ],
+      "claims": 2,
+      "confirmed": 0,
+      "date": "2026-12-13",
+      "files": 2,
+      "high": 1,
+      "medium": 1,
+      "release": "1.0.0",
+      "report": "docs/SECURITY_AUDIT_2026-12-13_1.0.md",
+      "windows": 3
     }
   ],
   "sources": {
@@ -44,12 +59,13 @@
     "src/xray/api/static/app.js": "5d42d8a9a9e89cdabf1e56d35c8aea745f78645368a45061a974f75961238125",
     "src/xray/api/static/graph.js": "b353ca7bb52552397d8df5584bec4bc5d345af7657e185e54cc4caded6c4b5df",
     "src/xray/audit.py": "104ac274a108c14cf4ac89ef53209c1db3384f48f41978a9465c4f934a438c94",
-    "src/xray/cli.py": "cea763599775b59e382d90b900383f0735084cb3485dc0e926e900e4cdd373d7",
+    "src/xray/cli.py": "c482ddd9250560bd8f3c5ce133e806ef0592061f9c239a003672054169248deb",
     "src/xray/cobol/parser.py": "b43695f9f0541a7f18348eb7b9130ee5804cf48cd4c931e94073c7abe2993333",
     "src/xray/cobol/preprocess.py": "e739914fab8491b8074976ce714106da30d479c6848c40c1d8aa4f8cbdf95296",
     "src/xray/codegen/compile_gate.py": "3f0cc6a550f23ceabf0b17012b4ba623bd3e59f344ed2090c0efde318ce7fe85",
     "src/xray/codegen/java_emitter.py": "7f45c22e8209a4e1064bd2b309316153235e5743186fa48d7ea0380fa6003607",
     "src/xray/codegen/naming.py": "b9cee30188a08b4a22425da217feb97e55f0d0d3b2406e08e0058997568d6356",
+    "src/xray/demo.py": "5c9e8a036e7981dc7ff1a6b33b7de1b268d2a48947664131401378b05a6ce6c5",
     "src/xray/graph/rules.py": "fdba887b9fb98597473f50669f8e5ec62c4131580a4de0a205d386dae57618b5",
     "src/xray/graph/store.py": "30f037d50888b2c59e151271d70c85894cd1aefbd5afee782aac193771b4fe14",
     "src/xray/harness/junit_gate.py": "b6779d1ae16af1658fbd2e236d35686625aa7d2628174c394526c61fb67484d7",
@@ -61,9 +77,9 @@
     "src/xray/mcp/server.py": "6a5fb871409b42e5f70f882ba4449c46be97f9f923669194b46b03cb1df37585",
     "src/xray/mcp/service.py": "5e389c45d13a8fb27dcdf459efe62c00df6fe5d265d30aab1ed7e822621ee991",
     "src/xray/paths.py": "6bfbeb1781be7d585dce2fe89d2a7464a8dd5499b4f813366cfc2cfc25b167ee",
-    "src/xray/pipeline.py": "2d2b9bbaf7f1bcc75110a9fe5b0154888f77fbf442f73259ccbcd7cb1c95be9c",
+    "src/xray/pipeline.py": "ff2b08c3271239bbfc7dd7b7815f50f43ef01b5e87546195508da14df61bc7a5",
     "src/xray/signing.py": "43502d0a6c9b5ecca4a66740a855b2a60bf0fef29d05e769fc9e788a9a22bd5d",
-    "src/xray/snapshot.py": "5def2e2561bb3777c2fa56746aee2916f3aa95e647ceed0faf493264411ba28b",
+    "src/xray/snapshot.py": "e85bfa8c707d354d09985a6f17f524cc35d8d444bbb21496febd156302d36798",
     "src/xray/snapshot_schema.py": "ff937ec38b8b4d42d7e5c91d23b5fff1d1fab15c11268f458e96efd62c9720d3"
   },
   "status": "triaged",
