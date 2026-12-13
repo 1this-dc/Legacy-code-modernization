@@ -1,5 +1,9 @@
 """Deterministic IR -> Spring Boot emitter.
 
+The emitted Maven project is a runnable Spring Boot service: it carries a
+``@SpringBootApplication`` main class, the web starter and a read-only
+``/health`` endpoint that lists the generated service beans.
+
 The emitter never guesses. Every COBOL identifier is mapped through a symbol
 table, every working-storage item is declared once on a generated ``Ctx``, and
 every paragraph becomes a Java method. Constructs that cannot be mapped to
@@ -400,7 +404,9 @@ class _Translator:
             field = self._field(target)
             if self._kind(target) == "decimal":
                 if value[0] == "str":
-                    expression = f'new BigDecimal("{value[1]}")'
+                    # A quoted COBOL literal can hold a quote; escape it so a
+                    # hostile source cannot break out of the Java string.
+                    expression = f"new BigDecimal({_java_string(value[1])})"
                 else:
                     expression = self._expr(value)
                 lines.append(
@@ -486,14 +492,17 @@ class _Translator:
         result = self._temporary_name("callResult")
         lines = [
             f'{pad}Map<String, BigDecimal> {result} = '
-            f'callProgram("{target}", "{service_class(target)}", c.toMap());'
+            f'callProgram({_java_string(target)}, {_java_string(service_class(target))}, '
+            f'c.toMap());'
         ]
         for variable in args.get("using", []) or []:
             key = variable.upper()
             if self._kind(key) != "decimal":
                 continue
             lines.append(f'{pad}if ({result}.containsKey("{key}")) {{')
-            lines.append(f"{pad}{_INDENT}c.{self._field(key)} = {result}.get(\"{key}\");")
+            lines.append(
+                f"{pad}{_INDENT}c.{self._field(key)} = {result}.get({_java_string(key)});"
+            )
             lines.append(f"{pad}}}")
         return lines
 
@@ -648,6 +657,60 @@ public class {service_class(program.name)} {{
     return header + "\n\n".join(sections) + "\n}\n"
 
 
+_APPLICATION_SOURCE = """package com.acme.modernized;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+/**
+ * Entry point for the migrated service. Run the packaged jar, or
+ * ``mvn spring-boot:run``, and read ``/health`` to prove the generated
+ * service classes are on the classpath.
+ */
+@SpringBootApplication
+public class ModernizedApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ModernizedApplication.class, args);
+    }
+}
+"""
+
+_HEALTH_SOURCE = """package com.acme.modernized;
+
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.context.ApplicationContext;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Read-only liveness endpoint. It lists the generated services that Spring
+ * found, so a deployment can prove that the migrated code is live.
+ */
+@RestController
+public class HealthController {
+
+    private final ApplicationContext context;
+
+    public HealthController(ApplicationContext context) {
+        this.context = context;
+    }
+
+    @GetMapping("/health")
+    public Map<String, Object> health() {
+        List<String> services = context.getBeansWithAnnotation(Service.class)
+                .values().stream()
+                .map(bean -> bean.getClass().getSimpleName())
+                .sorted()
+                .toList();
+        return Map.of("status", "ok", "services", services);
+    }
+}
+"""
+
 _MONEY_SOURCE = """package com.acme.modernized;
 
 import java.math.BigDecimal;
@@ -689,7 +752,7 @@ def _pom() -> str:
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter</artifactId>
+      <artifactId>spring-boot-starter-web</artifactId>
       <version>3.3.5</version>
     </dependency>
     <dependency>
@@ -711,6 +774,21 @@ def _pom() -> str:
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.5.2</version>
       </plugin>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <version>3.3.5</version>
+        <configuration>
+          <mainClass>com.acme.modernized.ModernizedApplication</mainClass>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>repackage</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
     </plugins>
   </build>
 </project>
@@ -728,6 +806,10 @@ def emit_service(program: IrProgram, rules: list[BusinessRule], out: Path,
     money_path.write_text(_MONEY_SOURCE, encoding="utf-8")
     service_path = package_dir / f"{service_class(program.name)}.java"
     service_path.write_text(_service_source(program, rules), encoding="utf-8")
+    app_path = package_dir / "ModernizedApplication.java"
+    app_path.write_text(_APPLICATION_SOURCE, encoding="utf-8")
+    health_path = package_dir / "HealthController.java"
+    health_path.write_text(_HEALTH_SOURCE, encoding="utf-8")
 
     if gateway is not None:
         from xray.llm.guard import validate
@@ -744,4 +826,6 @@ def emit_service(program: IrProgram, rules: list[BusinessRule], out: Path,
                 encoding="utf-8",
             )
 
-    return JavaBundle(root=out, classes=[service_path, money_path])
+    return JavaBundle(
+        root=out, classes=[service_path, money_path, app_path, health_path]
+    )

@@ -1,12 +1,12 @@
 # COBOL X-Ray — Post-Remediation Audit Scorecard
 
-**Verification date:** 12 Dec 2026
+**Verification date:** 13 Dec 2026
 
-**Release:** `0.2.2`, tag `v0.2.2`, published 12 Dec 2026
+**Release:** `0.3.0`, tag `v0.3.0`, published 13 Dec 2026
 
 **Scope:** parser, graph, interpreter, Java emitter, offline Maven and JUnit execution gates, packaging, snapshot signing, spec fidelity, release engineering
 
-**Result:** PASS — 345 passed and 11 host-limited skips locally, 350 passed and 6 skipped on hosted Linux (Python 3.11–3.13 at `3333be5`); Maven 10/10 (CardDemo) and 26/26 (commercial loan); JUnit 10/10 and 26/26; GnuCOBOL Tier B 12 cases / 26 fields; browser E2E green; `0.2.2` published with both artifacts and a GitHub-signed build-provenance attestation
+**Result:** PASS — 353 passed and 11 host-limited skips locally at `0.3.0`; the `0.2.2` hosted run passed 350 with 6 skipped on Python 3.11–3.13 at `3333be5`; Maven 10/10 (CardDemo) and 26/26 (commercial loan); JUnit 10/10 and 26/26; GnuCOBOL Tier B 12 cases / 26 fields; browser E2E green; `0.2.2` published with both artifacts and a GitHub-signed build-provenance attestation; `0.3.0` adds the runnable Spring Boot output
 
 > Supersedes the interim short audit. The older short report's **133 passed / 1 failed / 1 skipped** result and its grades describe the **Before** state.
 
@@ -14,9 +14,9 @@
 
 | Gate | What ran | Result |
 |---|---|---|
-| Full Python suite (local) | `PYTHONPATH=src python -m pytest -o addopts="" -q` with JDK 21 and GnuCOBOL 3.3 on PATH | **345 passed, 11 skipped, 0 failed** (157.84 s) |
+| Full Python suite (local) | `PYTHONPATH=src python -m pytest -o addopts="" -q` with JDK 21 and GnuCOBOL 3.3 on PATH, at `0.3.0` | **353 passed, 11 skipped, 0 failed** (249.49 s) |
 | Full Python suite (hosted) | Three Ubuntu jobs at `3333be5`, Python 3.11, 3.12 and 3.13 | **350 passed, 6 skipped, 0 failed** on each version |
-| Local AI security audit | `scripts/local_security_audit.py` with `qwen3.5:9b` over 25 files and 74 windows | **54 claims, 0 confirmed** (8 Critical, 40 High, 6 Medium); the record and file hashes are in `docs/security/local-audit.json`; a tag runs `scripts/check_audit_record.py` |
+| Local AI security audit | `scripts/local_security_audit.py` with `qwen3.5:9b`: 25 files and 74 windows on 12 Dec, plus 3 changed files and 13 windows on 13 Dec | **65 claims, 0 confirmed** (12 Critical, 45 High, 8 Medium); one hardening change with a test; the record and file hashes are in `docs/security/local-audit.json`; a tag runs `scripts/check_audit_record.py` |
 | Maven discovery tests | `tests/codegen/test_maven_gate.py` | **6 passed**, including PATH-less `build/tools` resolution, the explicit override and both corpus gates |
 | Offline Maven Spring Boot gate | `scripts/e2e.py --engine maven` → `mvn -o -B -ntp test` | **BUILD SUCCESS**, Surefire **10/10** (CardDemo) and **26/26** (commercial loan), 0 failures/errors/skips |
 | JUnit execution | `scripts/e2e.py --engine junit` → console launcher 1.10.2 | **10/10** (CardDemo) and **26/26** (commercial loan), 0 failures/errors |
@@ -42,8 +42,8 @@ The 11 local skips are all symlink-privilege tests (`tests/security/test_sec08_p
 | **Parser** | C− | **B+** | Hand-written fixed-format parser handles `IF`/`EVALUATE` bodies, `PERFORM ... THRU`, `GO TO`, comparisons and mainline structure. Copybook reads now obey the same containment policy as every other reader. Still a deliberately scoped subset, not a general COBOL grammar. |
 | **Graph** | C− | **B+** | `graph.db` is written from the same parsed IR, with programs, nodes, edges, paragraph edges, dead findings and rules, and is now replaced atomically. One fixture corpus is not an estate-scale test. |
 | **Interpreter** | D | **B** | Control flow, paragraph fall-through, `PERFORM THRU`, `GO TO` and Decimal truncation/`ROUNDED` semantics are exercised by the suite and parity vectors. `CALL` and full DB2/file runtime behavior remain bounded. |
-| **Java Emitter** | D | **B+** | The emitted project resolves real Spring Boot and JUnit dependencies and both suites execute green under Surefire (`mvn -o test`, 10/10). It is still not a bootable application, and `CALL`, file I/O and DB2 targets remain bounded. |
-| **Packaging** | D | **A−** | Wheel contains package data, both console scripts and runtime dependencies; a fresh venv can analyze, generate, emit, verify and serve. The lock is hashed, an SBOM ships, and CI attests build provenance for the wheel and sdist. The minus is no PyPI project and no container image. |
+| **Java Emitter** | D | **A−** | The emitted project resolves real Spring Boot and JUnit dependencies, both suites execute green under Surefire (`mvn -o test`, 10/10), and since `0.3.0` it is a runnable service: `mvn package` writes an executable jar, `java -jar` starts Tomcat, and `/health` lists the migrated service beans. It has no controllers for business operations and no DB, JMS or file runtime wiring, and `CALL`, file I/O and DB2 targets remain bounded. |
+| **Packaging** | D | **A−** | Wheel contains package data, both console scripts and runtime dependencies; a fresh venv can analyze, generate, emit, verify and serve. The lock is hashed, an SBOM ships, and CI attests build provenance for the wheel and sdist. Since `0.3.0` a PEP 503 index on GitHub Pages serves the package, so `pip install` works without a PyPI account. The minus is no PyPI project and no container image. |
 | **Spec Fidelity** | D | **B+** | Evidence pack, canonical hash, `no-store`, signed snapshots and evidence, `/api/evidence`, `/api/dead`, `/api/rules`, a dashboard that reads JUnit from signed evidence, and a browser-tested 401 → token → 200 flow. MCP authentication and the JSONL audit trail exist; operating them is opt-in. |
 | **Repo Hygiene** | F | **B** | Committed baseline, a root README, ignore rules and a full CI workflow that runs green on hosted Linux for Python 3.11–3.13. `v0.2.2` is published with both artifacts, attested by CI. The security audit is a recorded local-model run with hashed source, and there is no PyPI project. |
 
@@ -101,7 +101,7 @@ Java output is regenerated with valid class names and contained paths.
 
 1. ~~**The workflow has never run on a hosted runner.**~~ Resolved 10 Dec 2026: three Ubuntu jobs passed at `ca9bb91` with 328 passed and 5 skipped, and the `v0.2.0-rc.2` pre-release carries both artifacts.
 2. **The audit is a local model, not `/cso`.** The hosted `/cso` harness needs an Anthropic credential and is not used; no `/cso` result is claimed. The audit runs on the operator machine through `scripts/local_security_audit.py` with `qwen3.5:9b`, and `docs/security/local-audit.json` records the model, the triage and a SHA-256 for every audited file. A tag fails when the record is missing, untriaged or stale.
-3. **The Java output is not a bootable Spring Boot application.** It compiles and tests against real dependencies, but it emits service classes and a Maven project, not `@SpringBootApplication`, controllers or runtime wiring.
+3. **The generated service is a shell around the migrated logic.** Since `0.3.0` it carries `@SpringBootApplication`, a repackaged executable jar and a `/health` endpoint that lists the migrated beans. It has no controllers for business operations and no database, JMS or file runtime wiring; callers use the generated service classes directly.
 4. **The Maven repository must be seeded online once.** The gate itself never downloads, but an air-gapped host needs a pre-populated `build/tools/m2` (or `XRAY_MAVEN_REPO`).
 5. **Two fixture corpora, not an estate.** CardDemo plus the five-program commercial-loan corpus exercise `CALL`, `COMP-3` and level-88 flags, and the Tier B oracle runs wherever `cobc` is installed; DB2, file I/O and JCL stay inventory-level, so there is still no estate-scale evidence.
 6. **`GO TO`, `CALL`, file I/O and DB2 are bounded.** CICS is out of scope and reported; `EXEC SQL` is inventoried but not executed; JCL/VSAM/QSAM/GDG are inventory-level only.
@@ -153,7 +153,7 @@ The deterministic no-LLM path, explicit `RoundingMode` on every receiver, hand-a
 - **v0.2.1 (11 Dec 2026):** security-hardening patch. Copybook containment, atomic `graph.db`, CI build provenance, aligned docs. Hosted CI green on Python 3.11–3.13 (330 passed, 5 skipped); both artifacts attached and attested. `/cso` still unassessed.
 - **v0.2.2 (12 Dec 2026):** correctness patch from the full-app review. Java-safe program names, arithmetic operand order, nested business rules, parser edge cases, transaction-log filtering, gate timeouts and write containment. Hosted CI green on Python 3.11–3.13 (350 passed, 6 skipped); both artifacts attached and attested. `/cso` still unassessed.
 - **v0.2.2-pilot-ready (12 Dec 2026, tag at `370d598`):** the recorded local audit matches the tagged tree (`scripts/check_audit_record.py` passed on Linux) and no finding was confirmed. It rests on the local audit, not on a `/cso` result.
-- **v0.3.0 (production-candidate):** estate corpus, scheduled audit retention, a container image with provenance, PyPI publication and bootable Spring Boot output.
+- **v0.3.0 (13 Dec 2026):** runnable Spring Boot output (`@SpringBootApplication`, `repackage`, `/health`), Spring type stubs in the javac and JUnit gates, a PEP 503 index on GitHub Pages so `pip install cobol-xray` needs no PyPI account, and the tag-time PyPI job held behind the `PYPI_PUBLISH` variable. Still absent: an estate corpus, scheduled audit retention, a container image (Docker is not installed on the build host), and PyPI publication.
 - **Estate proof (partially delivered):** the commercial-loan corpus covers `CALL` across five programs; DB2 and file I/O paths are still required before any claim beyond the shipped fixtures.
 
 ## Recommendation 7 — estate proof (complete)

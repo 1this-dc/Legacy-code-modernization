@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from xray.codegen.compile_gate import javac_path, service_stub
+from xray.codegen.compile_gate import javac_path, spring_stubs
 from xray.paths import PathEscape, resolve_within
 
 _JAR_GLOB = "junit-platform-console-standalone*.jar"
@@ -248,11 +248,11 @@ def run_junit(services: list[Path], tests: list[Path], jar: str | Path | None = 
         work = Path(temporary)
         classes = work / "classes"
         classes.mkdir()
-        stub = service_stub(work)
+        stubs = spring_stubs(work)
         try:
             compiled = subprocess.run(
                 [javac, "-encoding", "UTF-8", "-d", str(classes), "-cp", str(launcher),
-                 str(stub), *map(str, sources)],
+                 *map(str, stubs), *map(str, sources)],
                 capture_output=True, text=True, timeout=timeout,
             )
         except subprocess.TimeoutExpired:

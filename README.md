@@ -9,20 +9,22 @@ The pipeline is deterministic: no model calls are required, every generated
 artifact is hashed, and the snapshot alone is enough to regenerate and re-test
 the Java output after the original COBOL tree is gone.
 
-**Release status: `0.2.2` (tag `v0.2.2`), a correctness patch from a full-app
-review.** The local suite passes 345 tests with 11 host-limited skips. Hosted CI
-at `3333be5` passed on Python 3.11, 3.12 and 3.13, each reporting 350 passed and
-6 skipped. The wheel and the sdist ship with the release, and CI attests their
-build provenance, so an artifact can be checked with `gh attestation verify
-<file> --repo 1this-dc/Legacy-code-modernization`. The security audit runs on
-the operator machine with the strongest local model (`qwen3.5:9b` through
-Ollama); the project has no hosted audit credential. The run, its triage and
-the audited file hashes are in
-[docs/SECURITY_AUDIT_2026-12-12.md](docs/SECURITY_AUDIT_2026-12-12.md) and
-[docs/security/local-audit.json](docs/security/local-audit.json), and a release
-tag is gated by `scripts/check_audit_record.py`. The `v0.2.2-pilot-ready` tag
-points at the audited commit `370d598`; it rests on the local audit, not on a
-`/cso` result. The gstack `/cso` audit did not run, and no `/cso` result is
+**Release status: `0.3.0` (tag `v0.3.0`).** The generated Maven project is a
+runnable Spring Boot service: it carries a `@SpringBootApplication` entry point
+and a `/health` endpoint that lists the migrated service beans. The `0.2.2`
+correctness patch passed 350 tests with 6 skips on hosted CI at `3333be5` for
+Python 3.11, 3.12 and 3.13. Wheel and sdist ship with the release, and CI
+attests their build provenance, so an artifact can be checked with `gh
+attestation verify <file> --repo 1this-dc/Legacy-code-modernization`. The
+security audit runs on the operator machine with the strongest local model
+(`qwen3.5:9b` through Ollama); the project has no hosted audit credential. The
+full run, its triage and the audited file hashes are in
+[docs/SECURITY_AUDIT_2026-12-12.md](docs/SECURITY_AUDIT_2026-12-12.md), the
+`0.3.0` delta is in
+[docs/SECURITY_AUDIT_2026-12-13.md](docs/SECURITY_AUDIT_2026-12-13.md), and a
+release tag is gated by `scripts/check_audit_record.py`. The
+`v0.2.2-pilot-ready` tag points at the audited commit `370d598`; it rests on
+the local audit, not on a `/cso` result. The gstack `/cso` audit did not run, and no `/cso` result is
 claimed. Earlier sweeps are in
 [docs/SECURITY_AUDIT_2026-12-10.md](docs/SECURITY_AUDIT_2026-12-10.md) and
 [docs/SECURITY_AUDIT_2026-12-11.md](docs/SECURITY_AUDIT_2026-12-11.md).
@@ -94,13 +96,23 @@ Open `http://127.0.0.1:8000/`. `analyze` prints the canonical snapshot digest;
 `harness verify` exits non-zero on a compile error, a single test failure or
 error, zero executed tests, or a parity program with no suite.
 
+The generated project is a runnable Spring Boot service. It answers `/health`
+with the migrated service beans:
+
+```bash
+cd build/java
+mvn package
+java -jar target/modernized-0.2.0.jar --server.port=8080
+curl http://127.0.0.1:8080/health
+```
+
 ### CLI
 
 | Command | Purpose |
 |---|---|
 | `xray analyze <path> --out <dir>` | Parse a COBOL tree into `snapshot.json`, `graph.db`, `evidence.json`, `SHA256`. |
 | `xray harness emit --snapshot <dir> --out <dir>` | Write the generated `*EquivalenceTest` suites. |
-| `xray generate --snapshot <dir> --out <dir>` | Emit the Spring Boot Maven project and service classes. |
+| `xray generate --snapshot <dir> --out <dir>` | Emit the runnable Spring Boot Maven project and service classes. |
 | `xray harness verify --snapshot <dir> --java <dir> --tests <dir> --engine {auto,maven,junit}` | Compile and execute both suites, then refresh `java.compile` and `java.junit` in the evidence pack. |
 | `xray serve --snapshot <dir> [--java <dir>] [--port 8000] [--token <token>]` | Serve the dashboard and JSON API on loopback. |
 | `xray export --snapshot <dir> --out <archive>.zip` | Write a portable snapshot archive. |
@@ -301,10 +313,10 @@ gate loudly instead of being downloaded mid-run.
 - **File I/O is modeled, not backed by real files.** Record reads and writes
   follow the fixture semantics; production file systems and record layouts are
   not emulated.
-- **The Java emitter is not a bootable application.** It emits service classes
-  plus a Maven project that compiles and tests against real Spring Boot
-  dependencies. It does not scaffold `@SpringBootApplication`, controllers or
-  runtime wiring.
+- **The generated service is a shell around the migrated logic.** It boots and
+  answers `/health`, but it has no controllers for business operations and no
+  database, JMS or file runtime wiring; callers use the generated service
+  classes directly.
 - **The corpus is small.** The shipped fixture is three CardDemo programs; a
   second in-repo loans corpus exercises `CALL`. Neither is estate-scale
   evidence. The Tier B oracle has run locally on GnuCOBOL 3.3-dev for Windows

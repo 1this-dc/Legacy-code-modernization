@@ -132,6 +132,20 @@ def ask(prompt: str, *, think: bool = True, num_predict: int | None = None) -> t
     return "", ""
 
 
+SCHEMA_MARKERS = {"Critical|High|Medium|Low", "CWE-000", "short"}
+
+
+def usable(item) -> bool:
+    """Keep only real finding objects; drop a model that echoed the schema."""
+    if not isinstance(item, dict):
+        return False
+    if str(item.get("severity")) in SCHEMA_MARKERS:
+        return False
+    if str(item.get("cwe")) in SCHEMA_MARKERS:
+        return False
+    return True
+
+
 def parse(text: str):
     text = re.sub(r"```(?:json)?", "", text)
     start = text.find("{")
@@ -144,9 +158,14 @@ def parse(text: str):
                 depth -= 1
                 if depth == 0:
                     try:
-                        return json.loads(text[start:index + 1]).get("findings", [])
+                        found = json.loads(text[start:index + 1]).get("findings", [])
                     except json.JSONDecodeError:
                         break
+                    if isinstance(found, dict):
+                        found = [found]
+                    if not isinstance(found, list):
+                        return []
+                    return [item for item in found if usable(item)]
         start = text.find("{", start + 1)
     return []
 
@@ -165,7 +184,8 @@ def main() -> int:
             raw_path = OUT / "raw" / f"{slug}.json"
             done += 1
             if raw_path.exists():
-                items = json.loads(raw_path.read_text(encoding="utf-8"))
+                cached = json.loads(raw_path.read_text(encoding="utf-8")).get("parsed", [])
+                items = [i for i in cached if usable(i)]
             else:
                 prompt = (
                     f"File: {target}\nLines {first} to {last}, with the real file line "
@@ -174,7 +194,7 @@ def main() -> int:
                 started = time.time()
                 content, thinking = ask(prompt, think=THINK)
                 items = parse(content) or parse(thinking)
-                if not items and len(content.strip()) < 2:
+                if not items or len(content.strip()) < 2:
                     # The reasoning pass ran out of budget before it answered;
                     # ask again without chain-of-thought.
                     content, thinking = ask(prompt, think=False, num_predict=2000)

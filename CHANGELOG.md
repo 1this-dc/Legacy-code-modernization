@@ -30,6 +30,36 @@ GitHub.
 - A browser regression test renders an empty graph over a loaded one and
   requires the old cytoscape instance to be destroyed.
 
+## [0.3.0] - 2026-12-13
+
+The generated Java is now a runnable service, not only a library of classes.
+
+### Added
+
+- A generated `@SpringBootApplication` entry point, the Spring Boot web
+  starter and a `spring-boot-maven-plugin` `repackage` binding, so `mvn
+  package` writes an executable jar and `java -jar` starts it.
+- A generated read-only `/health` endpoint that lists the migrated service
+  beans, so a deployment can prove the generated code is live.
+- A PEP 503 package index on GitHub Pages
+  (`https://1this-dc.github.io/Legacy-code-modernization/simple/`), so
+  `pip install cobol-xray` resolves without a PyPI account.
+- Unit tests for the tag-time audit gate: a missing record, an untriaged
+  record, a stale file hash and a confirmed High finding.
+
+### Fixed
+
+- Every COBOL value that reaches a generated Java string is escaped: a quoted
+  literal moved to a money field, a `CALL` target and a `CALL ... USING` field
+  name. A backslash could previously end the Java string early.
+
+### Changed
+
+- The javac gate and the JUnit gate stub the Spring types the runnable app
+  imports.
+- The PyPI publish job waits for the `PYPI_PUBLISH` repository variable, so a
+  tag does not go red while no trusted publisher exists.
+
 ## [0.2.2] - 2026-12-12
 
 A correctness patch from a full-app review with the local `qwen3.5:9b` model

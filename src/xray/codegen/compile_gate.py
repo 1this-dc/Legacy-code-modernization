@@ -20,18 +20,60 @@ from xray.codegen.java_emitter import JAVA_RESERVED
 
 _DECLARED = re.compile(r"BigDecimal\s+(\w+)\s*=")
 
-_SERVICE_STUB = """package org.springframework.stereotype;
+_STUBS = {
+    "org/springframework/stereotype/Service.java": """package org.springframework.stereotype;
 
 public @interface Service {}
-"""
+""",
+    "org/springframework/boot/autoconfigure/SpringBootApplication.java": """package org.springframework.boot.autoconfigure;
+
+public @interface SpringBootApplication {}
+""",
+    "org/springframework/boot/SpringApplication.java": """package org.springframework.boot;
+
+public final class SpringApplication {
+
+    private SpringApplication() {
+    }
+
+    public static void run(Class<?> type, String[] args) {
+    }
+}
+""",
+    "org/springframework/context/ApplicationContext.java": """package org.springframework.context;
+
+import java.lang.annotation.Annotation;
+import java.util.Map;
+
+public interface ApplicationContext {
+
+    <A extends Annotation> Map<String, Object> getBeansWithAnnotation(Class<A> annotationType);
+}
+""",
+    "org/springframework/web/bind/annotation/RestController.java": """package org.springframework.web.bind.annotation;
+
+public @interface RestController {}
+""",
+    "org/springframework/web/bind/annotation/GetMapping.java": """package org.springframework.web.bind.annotation;
+
+public @interface GetMapping {
+
+    String[] value() default {};
+}
+""",
+}
 
 
-def service_stub(directory: Path) -> Path:
-    """Write the Spring annotation stub the emitted services import."""
-    stub = Path(directory) / "stubs" / "org" / "springframework" / "stereotype" / "Service.java"
-    stub.parent.mkdir(parents=True, exist_ok=True)
-    stub.write_text(_SERVICE_STUB, encoding="utf-8")
-    return stub
+def spring_stubs(directory: Path) -> list[Path]:
+    """Write the Spring stubs the emitted sources import."""
+    root = Path(directory) / "stubs"
+    written: list[Path] = []
+    for relative, source in _STUBS.items():
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+        written.append(path)
+    return written
 
 
 @dataclass
@@ -92,7 +134,7 @@ def _parse_fallback(files: list[Path]) -> CompileReport:
 
 
 def compile_java(files: list[Path], workdir: Path | None = None) -> CompileReport:
-    """Compile every emitted service; the Spring annotation is stubbed."""
+    """Compile every emitted source; the Spring imports are stubbed."""
     paths = [Path(path) for path in files]
     javac = javac_path()
     if javac is None:
@@ -102,10 +144,10 @@ def compile_java(files: list[Path], workdir: Path | None = None) -> CompileRepor
 
     with tempfile.TemporaryDirectory(prefix="xray-javac-") as temporary:
         root = Path(temporary)
-        stub = service_stub(root)
+        stubs = spring_stubs(root)
         classes = root / "classes"
         classes.mkdir()
-        command = [javac, "-encoding", "UTF-8", "-d", str(classes), str(stub), *map(str, paths)]
+        command = [javac, "-encoding", "UTF-8", "-d", str(classes), *map(str, stubs), *map(str, paths)]
         try:
             completed = subprocess.run(
                 command, capture_output=True, text=True, timeout=120

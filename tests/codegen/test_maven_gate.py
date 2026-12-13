@@ -32,7 +32,8 @@ def test_emitted_project_has_real_spring_boot_maven_dependencies(tmp_path):
     root = _emit(tmp_path)
     pom = (root / "pom.xml").read_text(encoding="utf-8")
 
-    assert "spring-boot-starter" in pom
+    assert "spring-boot-starter-web" in pom
+    assert "spring-boot-maven-plugin" in pom
     assert "junit-jupiter" in pom
     assert "maven-surefire-plugin" in pom
     assert "<maven.compiler.release>21</maven.compiler.release>" in pom
