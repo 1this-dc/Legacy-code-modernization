@@ -65,7 +65,7 @@ def run(out: Path, engine: str = "auto") -> int:
     if engine == "maven" and not maven_ready:
         print("verify         skipped: no Maven toolchain (set XRAY_MAVEN_REPO)")
         return 0
-    if engine in ("auto", "maven"):
+    if engine == "maven" or (engine == "auto" and maven_ready):
         report = pipeline.build_gate(snapshot, java, tests, engine="maven")
     else:
         try:
