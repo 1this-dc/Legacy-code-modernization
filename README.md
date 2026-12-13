@@ -56,8 +56,10 @@ when the offline Maven toolchain is present.
 xray demo
 ```
 
-Docker users can skip the install: `docker build -t cobol-xray .` then
-`docker run --rm cobol-xray`. The buyer guide is
+Docker users can skip the install: `docker pull
+ghcr.io/1this-dc/legacy-code-modernization:1.0.0` then `docker run --rm
+ghcr.io/1this-dc/legacy-code-modernization:1.0.0`. `docker build -t cobol-xray .`
+still works from a checkout. The buyer guide is
 [docs/BUYER_GUIDE.md](docs/BUYER_GUIDE.md).
 
 ### Install

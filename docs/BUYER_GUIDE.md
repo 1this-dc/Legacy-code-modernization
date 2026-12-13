@@ -21,7 +21,7 @@ produces the same bytes for the same input.
 |---|---|
 | Python package `cobol-xray` 1.0.0, wheel and sdist | `v1.0.0` release on GitHub |
 | A package index that needs no PyPI account | `https://1this-dc.github.io/Legacy-code-modernization/simple/` |
-| A container image recipe | `Dockerfile` in the repository |
+| A container image on GitHub Container Registry | `ghcr.io/1this-dc/legacy-code-modernization:1.0.0` |
 | A one-command demonstration | `xray demo` |
 | The dashboard and JSON API | `xray serve` |
 | Signed snapshots and evidence (HMAC-SHA256, Ed25519) | `--signing-key` on every command |
@@ -39,6 +39,13 @@ xray demo
 ```
 
 Option 2, with Docker:
+
+```bash
+docker pull ghcr.io/1this-dc/legacy-code-modernization:1.0.0
+docker run --rm ghcr.io/1this-dc/legacy-code-modernization:1.0.0
+```
+
+To build the image yourself from a checkout:
 
 ```bash
 docker build -t cobol-xray .

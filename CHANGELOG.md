@@ -27,6 +27,9 @@ product, and the install needs no PyPI account.
 - A `Dockerfile`: `docker build -t cobol-xray .` builds a JDK 21 image whose
   default command is the demo. The container runs as a non-root user and uses
   `/work` as its home.
+- A tag builds the image, runs it once, and pushes it to GitHub Container
+  Registry as `ghcr.io/1this-dc/legacy-code-modernization` with the version,
+  the major and minor version, and `latest` as tags.
 - `docs/BUYER_GUIDE.md`: what 1.0 ships, how to try it, how it proves its work,
   and what it does not do.
 - Tests for the demo: the pipeline, a rerun into the same directory, and the
