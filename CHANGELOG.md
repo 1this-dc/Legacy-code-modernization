@@ -6,12 +6,41 @@ All notable changes to COBOL X-Ray are recorded here. The format follows
 (`0.2.0rc2`) and tags use the hyphenated form (`v0.2.0-rc.2`).
 
 The project is at **1.0.0**. Hosted CI passed on Python 3.11, 3.12 and 3.13 at
-`3333be5`; every later release is attached to its tag and serves from the
-project index. The security audit runs on the operator machine with the
+`3333be5` for `0.2.2`, and the `v1.0.0` workflows completed successfully at
+`2350079`; every release is attached to its tag and serves from the project
+index. The security audit runs on the operator machine with the
 strongest local model (`qwen3.5:9b` through Ollama) and is recorded in
 `docs/security/local-audit.json` and the dated reports under `docs/`. The
 gstack `/cso` audit did not run, and no `/cso` result is claimed. Each version
 heading links to the commit range on GitHub.
+
+## [Unreleased]
+
+Documentation and go-to-market assets only. No product code changed, so the
+`1.0.0` wheel, sdist, and image stay current.
+
+### Added
+
+- A commercial model, a fixed-fee pilot offer, a support policy, a buying review
+  pack, a trial-in-a-day kit, a five-minute demo script, a case-study template,
+  and draft pilot and enterprise agreements, an order form, and a mutual NDA.
+- A self-contained landing page at `site/index.html`, with pricing, measured
+  evidence, fit, and limits. `scripts/build_sales_site.py` publishes it beside
+  the package index, and `.github/workflows/pages.yml` deploys both.
+- `tests/site/`: `test_sales_site.py` checks the build, the shipped page, the
+  prices, and the Pages wiring; `test_sales_docs_links.py` checks every relative
+  document link; `test_landing_layout.py` checks the layout at 390, 768, and
+  1440 px in Chromium.
+
+### Fixed
+
+- `SECURITY.md` lists `1.0.x` as the supported line instead of `0.2.x`.
+- The compare links cover `1.0.0` and `0.3.0`; before, both headings had no link.
+- `docs/AUDIT_SCORECARD.md` now records the `1.0.0` release instead of the
+  `0.3.0` snapshot.
+- The trial kit no longer suggests a bare `javac`: the generated service needs
+  the gate's Spring stubs. The air-gapped steps install the `cobol-xray` wheel as
+  well as its dependencies.
 
 ## [1.0.0] - 2026-12-13
 
@@ -323,7 +352,9 @@ Tagged `v0.1.0-pilot-baseline` at `e812465`. The pinned supply-chain baseline
 that predates the scored audit. It is not a release and, per `SECURITY.md`, is
 not a supported version.
 
-[Unreleased]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/1this-dc/Legacy-code-modernization/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.3.0...v1.0.0
+[0.3.0]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/1this-dc/Legacy-code-modernization/compare/v0.2.0-rc.2...v0.2.0

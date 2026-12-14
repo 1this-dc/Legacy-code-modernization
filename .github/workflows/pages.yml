@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Publish the simple index
+    name: Publish the site and the index
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -60,8 +60,8 @@ jobs:
           fi
           ls -l dist
 
-      - name: Write the PEP 503 index
-        run: python scripts/build_simple_index.py --dist dist --out _site
+      - name: Write the index and the landing page
+        run: python scripts/build_sales_site.py --dist dist --site site --out _site
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

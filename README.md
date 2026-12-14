@@ -83,7 +83,7 @@ python -m pip install cobol-xray
 
 The index serves every released version, `1.0.0` included, from the GitHub
 releases. Each file link carries its SHA-256, so pip checks the download. The
-`v0.3.0` release page has the same wheel and sdist for a manual download.
+`v1.0.0` release page has the same wheel and sdist for a manual download.
 
 From a checkout instead:
 
@@ -192,18 +192,25 @@ contains 765 `--hash=sha256:` entries across the universal dependency set.
 python -m pip install --require-hashes -r requirements.lock
 ```
 
-On a connected staging host, build a transferable wheelhouse:
+On a connected staging host, build a transferable wheelhouse, including the
+project wheel:
 
 ```bash
 python -m pip download --require-hashes -r requirements.lock -d wheelhouse
+python -m pip download --no-deps --dest wheelhouse \
+  --index-url https://1this-dc.github.io/Legacy-code-modernization/simple/ \
+  cobol-xray==1.0.0
 ```
 
-Copy `wheelhouse/` and the project to the air-gapped host, then install without
-any index access:
+Copy `wheelhouse/` to the air-gapped host, then install without any index
+access:
 
 ```bash
 python -m pip install --no-index --find-links wheelhouse \
   --require-hashes -r requirements.lock
+python -m pip install --no-index --no-deps \
+  wheelhouse/cobol_xray-1.0.0-py3-none-any.whl
+xray --version
 ```
 
 Quick integrity check (`requirements.lock`, no network):
@@ -374,15 +381,34 @@ xray serve --snapshot build/snap --java build/java --port 8017 &
 XRAY_BROWSER=chromium XRAY_BASE_URL=http://127.0.0.1:8017 python scripts/e2e_browser.py
 ```
 
-Last recorded local run (10 Dec 2026): **324 passed, 11 skipped** on the Python
-suite (JDK 21 + GnuCOBOL 3.3-dev), **10/10** CardDemo and **26/26**
-commercial-loan vectors in both Maven and JUnit engines, and **18 browser
-assertions** (17 checks plus one informational note, 0 failures). The hosted
-Linux run on 11 Dec 2026 at `c8aa202` measured **330 passed and 5 skipped** on
-Python 3.11, 3.12 and 3.13. The two extra skips locally are the copybook and
-`graph.db` symlink tests, which Windows policy refuses to create links for.
+Last recorded local run (13 Dec 2026, release `1.0.0`): **357 passed, 11
+skipped** on the Python suite with JDK 21 and GnuCOBOL 3.3-dev, **10/10**
+CardDemo and **26/26** commercial-loan vectors in both the Maven and JUnit
+engines, Tier B **12 cases / 26 fields**, and a green browser suite. The
+`v1.0.0` workflows completed successfully at `2350079`. The 11 local skips are
+symlink-privilege tests that this Windows policy denies; the hosted jobs skip
+six host-specific cases. None is a product failure.
 
 ---
+
+## Buy, pilot and support
+
+- [docs/COMMERCIAL.md](docs/COMMERCIAL.md): what is free, what is paid, and the
+  price rules.
+- [docs/PILOT_OFFER.md](docs/PILOT_OFFER.md): the fixed-fee, 90-day Codebase
+  X-Ray Assessment.
+- [SUPPORT.md](SUPPORT.md): support plans, severity levels and response targets.
+- [docs/BUYING_REVIEW_PACK.md](docs/BUYING_REVIEW_PACK.md): the evidence a
+  security or procurement reviewer asks for.
+- [docs/TRIAL_IN_A_DAY.md](docs/TRIAL_IN_A_DAY.md): run the product on a
+  read-only slice of a real tree in one day.
+- [docs/pitch/DEMO_5MIN.md](docs/pitch/DEMO_5MIN.md): the five-minute demo
+  recording script.
+- [site/index.html](site/index.html): the landing page, with pricing, evidence,
+  fit and limits.
+- [docs/legal/](docs/legal/): draft pilot agreement, enterprise subscription
+  agreement, order form, and mutual NDA. Starting points for a lawyer, not legal
+  advice.
 
 ## License
 

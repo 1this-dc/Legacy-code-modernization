@@ -26,11 +26,13 @@ ships.
 
 | Version | Supported |
 |---|---|
-| 0.2.x | yes |
-| < 0.2 | no |
+| 1.0.x | yes |
+| 0.3.x | best effort; no backports |
+| < 0.3 | no |
 
-Pre-1.0: fixes land on the default branch and in the next release; there are no
-backports.
+Fixes land on the default branch and in the next patch release of the current
+line. Older lines receive no backports. The support plans and response targets
+are in [SUPPORT.md](SUPPORT.md).
 
 ## Network boundary
 

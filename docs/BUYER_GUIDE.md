@@ -26,6 +26,7 @@ produces the same bytes for the same input.
 | The dashboard and JSON API | `xray serve` |
 | Signed snapshots and evidence (HMAC-SHA256, Ed25519) | `--signing-key` on every command |
 | Apache-2.0 licence, `NOTICE`, security policy | repository root |
+| Commercial model, pilot offer and support policy | `docs/COMMERCIAL.md`, `docs/PILOT_OFFER.md`, `SUPPORT.md` |
 
 ## Try it in five minutes
 
@@ -114,8 +115,12 @@ It prints each step and stops at the first failure.
 ## Licence, support and versions
 
 - Licence: Apache-2.0. `NOTICE` lists the bundled components.
-- Support: open an issue at
-  `https://github.com/1this-dc/Legacy-code-modernization/issues`.
+- Support: the free tier uses
+  `https://github.com/1this-dc/Legacy-code-modernization/issues`. The paid plans,
+  severity levels and response targets are in [SUPPORT.md](../SUPPORT.md).
+- Paid work: a fixed-fee, 90-day assessment and an annual estate licence. The
+  prices and rules are in [COMMERCIAL.md](COMMERCIAL.md), and the assessment is
+  described in [PILOT_OFFER.md](PILOT_OFFER.md).
 - Versions follow semantic versioning. `1.0` freezes the command line, the
   snapshot schema and the generated project layout. A breaking change needs a
   major version.
